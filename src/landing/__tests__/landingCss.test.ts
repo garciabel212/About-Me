@@ -28,3 +28,46 @@ describe('landing class names', () => {
     expect(drift).toBeLessThan(gap);
   });
 });
+
+describe('scene styles', () => {
+  const css = readFileSync('src/landing/landing.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('holds each scene for one scroll length per part', () => {
+    expect(css).toMatch(/--part-scroll:\s*60svh/);
+    expect(css).toMatch(/\.scene\s*\{[^}]*height:\s*calc\(100svh \+ var\(--parts\) \* var\(--part-scroll\)\)/);
+    expect(css).toMatch(/\.scene__stage\s*\{[^}]*position:\s*sticky/);
+  });
+
+  it('lands hash links just inside a scene’s hold, not short of it under the header', () => {
+    expect(css).toMatch(/\.scene \.point__anchor,\s*\.scene__anchor\s*\{[^}]*scroll-margin-top:\s*0/);
+  });
+
+  it('sets body text at 17px or more', () => {
+    expect(css).toMatch(/\.point p\s*\{[^}]*clamp\(17px, 1\.32vw, 21px\)/);
+  });
+
+  it('rolls parts like credits', () => {
+    expect(css).toMatch(/data-state="before"\][^{]*\{[^}]*translateY\(105%\)/);
+    expect(css).toMatch(/data-state="after"\][^{]*\{[^}]*translateY\(-105%\)/);
+    expect(css).toContain('1100ms cubic-bezier(0.65, 0, 0.35, 1)');
+  });
+
+  it('lets the light write each scene on arrival, in every engine', () => {
+    expect(css).toContain('1000ms cubic-bezier(0.45, 0, 0.25, 1)');
+    expect(css).toMatch(/-webkit-mask-image:[^;]*45%/);
+    expect(css).toMatch(/[^-]mask-image:[^;]*45%/);
+  });
+
+  it('drops the old entrances and "More"', () => {
+    expect(css).not.toMatch(/point__rise|point-more|shot-in/);
+  });
+
+  it('stacks everything in normal flow with motion off', () => {
+    expect(css).toMatch(/\.landing--still \.scene\s*\{[^}]*height:\s*auto/);
+    expect(css).toMatch(/\.landing--still \.scene__stage\s*\{[^}]*position:\s*static/);
+  });
+
+  it('fades instead of rolling with reduced motion', () => {
+    expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*scene__part[\s\S]*opacity 200ms/);
+  });
+});

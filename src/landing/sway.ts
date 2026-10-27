@@ -1,4 +1,7 @@
 import { useEffect, type RefObject } from 'react';
+import { cameraFor } from './camera';
+
+export { FILM_SELECTOR } from './camera';
 
 export interface Vec {
   x: number;
@@ -10,9 +13,6 @@ export const SWAY = {
   film: { x: -14, y: -9 },
   text: { x: 7, y: 5 },
 } as const;
-
-/** Everything that moves as the film: the frame canvas, its poster, and the building layer drawn over the light. */
-export const FILM_SELECTOR = '.film__canvas, .film__poster, .film__front';
 
 /** The pointer as -1..1 around the screen centre. */
 export function swayTarget(px: number, py: number, w: number, h: number): Vec {
@@ -27,7 +27,7 @@ export function swayStep(current: Vec, target: Vec, k = 0.08): Vec {
 /**
  * Camera sway on desktop: moving the mouse turns the "camera" a little. The
  * film (and its building layer) shift one way, the text and light the
- * other. Transforms are written straight to the few elements that move.
+ * other. Transforms go through the shared camera, which also carries the push-in.
  */
 export function useCameraSway(root: RefObject<HTMLElement | null>, enabled: boolean): void {
   useEffect(() => {
@@ -36,13 +36,11 @@ export function useCameraSway(root: RefObject<HTMLElement | null>, enabled: bool
     let current: Vec = { x: 0, y: 0 };
     let target: Vec = { x: 0, y: 0 };
     let raf = 0;
-    const film = () => el.querySelectorAll<HTMLElement>(FILM_SELECTOR);
-    const text = () => el.querySelectorAll<HTMLElement | SVGElement>('.point__body, .light-path');
+    const camera = cameraFor(el);
     const write = () => {
       const f = `${(current.x * SWAY.film.x).toFixed(2)}px ${(current.y * SWAY.film.y).toFixed(2)}px`;
       const t = `${(current.x * SWAY.text.x).toFixed(2)}px ${(current.y * SWAY.text.y).toFixed(2)}px`;
-      film().forEach((n) => { n.style.translate = f; n.style.scale = '1.04'; });
-      text().forEach((n) => { n.style.translate = t; });
+      camera.setSway(f, t);
     };
     const tick = () => {
       current = swayStep(current, target);
@@ -57,8 +55,7 @@ export function useCameraSway(root: RefObject<HTMLElement | null>, enabled: bool
     return () => {
       window.removeEventListener('pointermove', onMove);
       cancelAnimationFrame(raf);
-      film().forEach((n) => { n.style.translate = ''; n.style.scale = ''; });
-      text().forEach((n) => { n.style.translate = ''; });
+      camera.setSway(null, null);
     };
   }, [root, enabled]);
 }

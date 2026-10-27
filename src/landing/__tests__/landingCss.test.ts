@@ -47,8 +47,9 @@ describe('scene styles', () => {
   });
 
   it('rolls parts like credits', () => {
-    expect(css).toMatch(/data-state="before"\][^{]*\{[^}]*translateY\(105%\)/);
-    expect(css).toMatch(/data-state="after"\][^{]*\{[^}]*translateY\(-105%\)/);
+    // A full part height plus the 28px fade band, so a waiting part never peeks in below the one being read.
+    expect(css).toMatch(/data-state="before"\][^{]*\{[^}]*translateY\(calc\(100% \+ 48px\)\)/);
+    expect(css).toMatch(/data-state="after"\][^{]*\{[^}]*translateY\(calc\(-100% - 48px\)\)/);
     expect(css).toContain('1100ms cubic-bezier(0.65, 0, 0.35, 1)');
   });
 

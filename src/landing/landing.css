@@ -100,8 +100,9 @@
 .connect__details, .connect__education { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 6px; font: 400 clamp(17px, 1.32vw, 21px)/1.45 var(--f-text); color: var(--text-2); }
 .connect__education strong { display: block; }
 
-/* Parts: a scene's parts share one grid cell, so each stretches to the tallest and a 105% roll always clears
-   the box. The box clips vertically and fades its edges inside a padding band, so resting text is never dimmed. */
+/* Parts: a scene's parts share one grid cell, so each stretches to the tallest and a roll of its own height
+   always clears the box. The box clips vertically and fades its edges inside a padding band (so resting text is
+   never dimmed); the extra 48px carries a waiting part past that band too. */
 .scene__parts {
   display: grid;
   padding: 20px 0 28px; margin: -20px 0 -28px;
@@ -114,8 +115,8 @@
   transition: transform 1100ms cubic-bezier(0.65, 0, 0.35, 1), opacity 1100ms cubic-bezier(0.65, 0, 0.35, 1);
 }
 /* Credits roll: parts still to come wait below, parts read have rolled out the top. */
-.scene__part[data-state="before"] { transform: translateY(105%); opacity: 0.2; pointer-events: none; }
-.scene__part[data-state="after"] { transform: translateY(-105%); opacity: 0.2; pointer-events: none; }
+.scene__part[data-state="before"] { transform: translateY(calc(100% + 48px)); opacity: 0.2; pointer-events: none; }
+.scene__part[data-state="after"] { transform: translateY(calc(-100% - 48px)); opacity: 0.2; pointer-events: none; }
 
 /* Tablets: left and right only; the center point joins the left. */
 @media (max-width: 1023px) {
@@ -155,18 +156,17 @@
 }
 .landing__disclosure { position: fixed; right: 16px; bottom: 12px; z-index: 6; margin: 0; font: 400 11px/1.2 var(--f-text); letter-spacing: 0.04em; color: var(--text-2); pointer-events: none; }
 
-/* The light-path: a dim full route, a soft glow, and a bright core drawn to the head. */
+/* The light in the gaps: a soft glow and a bright core, drawn by scroll from one scene's exit to the next
+   scene's entry, with the bright head at its tip while it flies. */
 .light-path { position: absolute; inset: 0 auto auto 0; z-index: 1; pointer-events: none; overflow: visible; }
 .light-path path { fill: none; stroke-linecap: round; }
-.light-path__route { stroke: rgba(74, 168, 255, 0.14); stroke-width: 1.5; }
 .light-path__halo { stroke: rgba(74, 168, 255, 0.1); stroke-width: 28; }
 .light-path__glow { stroke: rgba(74, 168, 255, 0.32); stroke-width: 9; }
 .light-path__core { stroke: var(--core); stroke-width: 1.8; }
-.light-path__node { fill: rgba(74, 168, 255, 0.25); stroke: rgba(234, 246, 255, 0.4); stroke-width: 1; transition: fill 0.4s ease, r 0.4s ease; }
-/* Arrival: the node flares as the light reaches it. */
-.light-path__node[data-lit] { fill: var(--core); r: 7px; stroke: rgba(74, 168, 255, 0.5); stroke-width: 10px; transition: fill 0.4s ease, r 0.4s ease, stroke-width 0.6s ease; }
 .light-path__head-bloom { fill: url(#light-path-bloom); }
 .light-path__head-core { fill: var(--core); }
+.light-path__head { transition: opacity 200ms ease; }
+.light-path__head[data-hidden] { opacity: 0; }
 .landing--still .light-path__head { display: none; }
 
 /* Nodes: where the light meets each scene. The text sits in the stop's open sky or water with the landmark

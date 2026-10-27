@@ -24,7 +24,7 @@ export default function FlightLanding({ motion }: { motion: boolean }) {
       {points.map((p, i) => (
         <Fragment key={p.id}>
           {i > 0 && <div className="landing__gap" aria-hidden="true" />}
-          <PointSection point={p} />
+          <PointSection point={p} compact={false} />
         </Fragment>
       ))}
       <div className="landing__veil--bottom" aria-hidden="true" />

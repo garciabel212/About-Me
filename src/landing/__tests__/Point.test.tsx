@@ -2,28 +2,65 @@ import { describe, expect, it } from 'vitest';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
+import { contact, method } from '@/data/content';
 import PointSection from '../Point';
+import { partsFor } from '../parts';
 import { points } from '../points';
 
-const render = (node: ReactNode) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
-const all = points.map((p) => render(<PointSection point={p} />));
+const html = (node: ReactNode) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
+const byId = (id: string) => points.find((p) => p.id === id)!;
+const render = (id: string) => html(<PointSection point={byId(id)} compact={false} />);
+const renderCompact = (id: string) => html(<PointSection point={byId(id)} compact />);
+const all = points.map((p) => render(p.id));
 
 describe('PointSection', () => {
-  it('renders every point as a focusable, labelled section with its anchors and one light node', () => {
+  it('renders every point as a focusable, labelled scene with its anchors and one entry and exit node', () => {
     points.forEach((p, i) => {
       const out = all[i];
-      expect(out).toMatch(new RegExp(`<section class="point point--${p.placement}" data-point="${p.id}" tabindex="-1" aria-labelledby="point-${p.id}-title">`));
+      expect(out).toMatch(new RegExp(`<section class="point point--${p.placement} scene" data-point="${p.id}" data-parts="\\d+" style="--parts:\\d+" tabindex="-1" aria-labelledby="point-${p.id}-title">`));
       for (const a of p.anchors) expect(out).toContain(`<span class="point__anchor" id="${a}"></span>`);
       expect(out.match(/data-node="true"/g)).toHaveLength(1);
-      // A second, invisible node at the bottom keeps the light beside the text instead of crossing it.
       expect(out.match(/data-node="exit"/g)).toHaveLength(1);
     });
   });
 
+  it('renders each point as a scene with one scroll length per part', () => {
+    points.forEach((p, i) => {
+      const n = partsFor(p, false).length;
+      expect(all[i]).toContain(`data-parts="${n}"`);
+      expect(all[i]).toContain(`--parts:${n}`);
+      expect(all[i].match(/class="scene__mark"/g)).toHaveLength(n);
+    });
+    expect(renderCompact('brickell')).toContain('data-parts="6"');
+  });
+
+  it('starts on the first slot with the rest waiting below', () => {
+    const out = render('bay');
+    expect(out.match(/data-state="active"/g)).toHaveLength(1);
+    expect(out.match(/data-state="before"/g)).toHaveLength(3);
+    expect(out).toMatch(/<div class="scene__part" data-slot="0" data-state="active">/);
+  });
+
+  it('hides nothing behind "More"', () => {
+    for (const out of all) expect(out).not.toMatch(/<details|point-more/);
+  });
+
+  it('puts /#exp-globenet at Globenet’s part scroll position', () => {
+    expect(render('brickell')).toMatch(/<span class="scene__anchor" id="exp-globenet" style="top:calc\(\(2 \+ 0\.15\) \* var\(--part-scroll\)\)"><\/span>/);
+    expect(renderCompact('brickell')).toMatch(/id="exp-globenet" style="top:calc\(\(4 \+ 0\.15\) \* var\(--part-scroll\)\)"/);
+    expect(render('brickell')).toMatch(/<span class="scene__anchor" id="exp-dlsg" style="top:0"><\/span>/);
+    for (const id of ['exp-dlsg', 'exp-globenet']) expect(all.join('').match(new RegExp(`id="${id}"`, 'g'))).toHaveLength(1);
+  });
+
+  it('never hides parts from assistive tech', () => {
+    const parts = render('beach').match(/<div class="scene__part"[^>]*>/g)!;
+    expect(parts).toHaveLength(4);
+    parts.forEach((t) => expect(t).not.toContain('aria-hidden'));
+  });
+
   it('makes the intro name the only h1, with contact actions on the first screen', () => {
     expect(all.join('').match(/<h1/g)).toHaveLength(1);
-    // The name rises from behind its own line, so the text sits in a span the heading clips.
-    expect(all[0]).toMatch(/<h1 id="point-river-title" class="point__name"><span class="point__rise">Jose Garcia<\/span><\/h1>/);
+    expect(all[0]).toMatch(/<h1 id="point-river-title" class="point__name">Jose Garcia<\/h1>/);
     expect(all[0]).toContain('>Email me<');
     expect(all[0]).toContain('>Résumé<');
     expect(all[0]).not.toContain('point__label');
@@ -31,34 +68,32 @@ describe('PointSection', () => {
 
   it('labels numbered points like the reference', () => {
     expect(all[1]).toContain('<p class="point__label"><span>01 /</span> Experience</p>');
-    expect(all[1]).toContain('<span class="point__rise">Technology. People. Results.</span>');
+    expect(all[1]).toMatch(/<h2 id="point-brickell-title" class="point__headline">Technology. People. Results.<\/h2>/);
   });
 
-  it('shows each role at a glance, with contributions and the résumé details one tap away', () => {
-    expect(all[1]).toContain('Digital Library Systems Group / Image Access');
-    expect(all[1]).toContain('October 2022 to Present');
-    expect(all[1].match(/<details class="point-more"/g)).toHaveLength(2);
-    expect(all[1]).toContain('Contributions and full responsibilities');
+  it('shows each role with its contributions, and DLSG’s full responsibilities as their own part', () => {
+    const out = all[1];
+    expect(out).toContain('Digital Library Systems Group / Image Access');
+    expect(out).toContain('October 2022 to Present');
+    const slots = out.split('class="scene__part"');
+    expect(slots[1]).toContain('Implementation.');
+    expect(slots[2]).toContain('Full responsibilities');
+    expect(slots[2]).toContain('Support Account Executives with solution demonstrations');
+    expect(slots[3]).toContain('Globenet');
   });
 
-  it('puts each role deep link on the role itself, exactly once (so /#exp-globenet shows Globenet)', () => {
-    for (const id of ['exp-dlsg', 'exp-globenet']) {
-      expect(all.join('').match(new RegExp(`id="${id}"`, 'g'))).toHaveLength(1);
-      expect(all[1]).toMatch(new RegExp(`<article class="role-note" id="${id}"`));
-    }
+  it('lists every Expertise step with all of its examples, first one lit, then Tools', () => {
+    const out = render('downtown');
+    expect(out.match(/<li class="point-steps__step"/g)).toHaveLength(5);
+    expect(out.match(/<li class="point-steps__step" data-on="">/g)).toHaveLength(1);
+    for (const s of method) for (const p of [...s.work, ...s.projects]) expect(out).toContain(p.text);
+    expect(out.match(/class="tools__group"/g)).toHaveLength(4);
   });
 
-  it('keeps each point short until "More" is opened', () => {
-    const visibleWords = (html: string) =>
-      html.replace(/<details[\s\S]*?<\/details>/g, '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
-    points.forEach((p, i) => expect(visibleWords(all[i]), p.id).toBeLessThanOrEqual(125));
-    // Nothing is cut: every point but the intro keeps its full detail behind "More".
-    for (const out of all.slice(1)) expect(out).toContain('<details class="point-more"');
-  });
-
-  it('shows the five method steps with proof, and the tool groups', () => {
-    expect(all[2].match(/class="point-steps__step"/g)).toHaveLength(5);
-    expect(all[2].match(/class="tools__group"/g)).toHaveLength(4);
+  it('gives each project a part for the problem and my part', () => {
+    const out = render('bay');
+    expect(out.match(/The problem and my part/g)).toHaveLength(2);
+    expect(out).toContain('My part.');
   });
 
   it('shows real screenshots with alt text and fixed dimensions, lazily loaded', () => {
@@ -79,8 +114,11 @@ describe('PointSection', () => {
     expect(all[4]).toContain('href="/lab"');
   });
 
-  it('closes with the bio, portrait, and every contact route', () => {
+  it('closes with the portrait and every contact route, and ends the About part with them too', () => {
     expect(all[5]).toContain('jose-portrait-320.webp');
     for (const s of ['>Email me<', 'linkedin.com', 'github.com', '>Résumé<']) expect(all[5]).toContain(s);
+    const about = all[5].split('data-slot="1"')[1];
+    expect(about).toContain('mailto:');
+    expect(about).toContain(contact.linkedin);
   });
 });

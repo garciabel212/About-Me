@@ -20,11 +20,26 @@ async function render(motion: boolean) {
 describe('FlightLanding', () => {
   it('lays out the film, the light, and six points with gaps where the camera flies', async () => {
     const out = await render(true);
-    expect(out).toContain('<div class="landing">');
+    expect(out).toContain('<div class="landing" data-arrive="on">');
     expect(out).toContain('class="film"');
     expect(out).toContain('class="light-path"');
     expect(out.match(/data-point="/g)).toHaveLength(6);
     expect(out.match(/class="landing__gap"/g)).toHaveLength(5);
+  });
+
+  it('lays out six scenes with five gaps where the camera flies', async () => {
+    const out = await render(true);
+    expect(out.match(/class="point point--[a-z-]+ scene"/g)).toHaveLength(6);
+    expect(out.match(/class="landing__gap"/g)).toHaveLength(5);
+  });
+
+  it('renders the desktop parts before the screen is measured', async () => {
+    expect(await render(true)).toContain('data-parts="3"');
+  });
+
+  it('hides scene text for the light to write only while motion is on', async () => {
+    expect(await render(true)).toContain('data-arrive="on"');
+    expect(await render(false)).not.toContain('data-arrive');
   });
 
   it('marks still mode when motion is off', async () => {

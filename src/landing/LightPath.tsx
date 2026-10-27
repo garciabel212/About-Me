@@ -59,11 +59,6 @@ export default function LightPath({ motion }: { motion: boolean }) {
     const halo = el.querySelector<SVGPathElement>('.light-path__halo');
     const head = el.querySelector<SVGGElement>('.light-path__head');
     const dots = [...el.querySelectorAll<SVGCircleElement>('.light-path__node')];
-    const root = el.parentElement;
-    // Each point's section, in the same order as its entry node: text arrives when the light does.
-    const sections = [...(root?.querySelectorAll('[data-node="true"]') ?? [])].map((n) => n.closest('[data-point]'));
-    // Points wait for the light only once it is measured and running; without JS nothing is hidden.
-    root?.setAttribute('data-arrive', motion ? 'on' : 'fade');
     const update = () => {
       const top = (el.parentElement?.getBoundingClientRect().top ?? 0) + window.scrollY;
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
@@ -74,17 +69,10 @@ export default function LightPath({ motion }: { motion: boolean }) {
       head?.setAttribute('transform', `translate(${l.head.x.toFixed(1)} ${l.head.y.toFixed(1)})`);
       const hit = reached(stops, l);
       dots.forEach((dot, i) => dot.toggleAttribute('data-lit', hit[i]));
-      // Arrival is one-way: text that has arrived stays put when the reader scrolls back up.
-      sections.forEach((section, i) => {
-        if (hit[i]) section?.setAttribute('data-arrived', '');
-      });
     };
     const trigger = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: update, onRefresh: update });
     update();
-    return () => {
-      trigger.kill();
-      root?.removeAttribute('data-arrive');
-    };
+    return () => trigger.kill();
   }, [nodes, samples, stops, motion]);
 
   return (

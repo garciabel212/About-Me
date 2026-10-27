@@ -169,11 +169,13 @@
 .light-path__head-core { fill: var(--core); }
 .landing--still .light-path__head { display: none; }
 
-/* Nodes: where the light meets each scene, on the side facing the open frame. The entry sits at the top of
-   the text; the exit at the bottom, straight below it, where the light leaves for the next stop. */
+/* Nodes: where the light meets each scene. The text sits in the stop's open sky or water with the landmark
+   beside it, so the light runs on the text's outer side (toward the screen edge), never over the landmark;
+   at Downtown the open corridor is the middle, so it runs on the left there. The entry sits at the top of the
+   text; the exit at the bottom, straight below it, where the light leaves for the next stop. */
 .point__node { position: absolute; top: 34px; width: 12px; height: 12px; }
-.point--left .point__node, .point--bottom-left .point__node { right: -22px; }
-.point--top-right .point__node, .point--center .point__node, .point--right .point__node { left: -22px; }
+.point--left .point__node, .point--bottom-left .point__node, .point--center .point__node { left: -22px; }
+.point--top-right .point__node, .point--right .point__node { right: -22px; }
 .point .point__node--exit { top: auto; bottom: 8px; }
 
 /* The rail: the light while a scene holds. A glowing line from the entry down to the exit, with one mark per
@@ -186,8 +188,8 @@
   transform-origin: top;
   pointer-events: none;
 }
-.point--left .scene__rail, .point--bottom-left .scene__rail { right: -17px; }
-.point--top-right .scene__rail, .point--center .scene__rail, .point--right .scene__rail { left: -17px; }
+.point--left .scene__rail, .point--bottom-left .scene__rail, .point--center .scene__rail { left: -17px; }
+.point--top-right .scene__rail, .point--right .scene__rail { right: -17px; }
 .scene__mark { flex: none; display: block; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--accent); background: var(--dusk); transition: background-color 300ms ease, box-shadow 300ms ease; }
 .scene__mark[data-on] { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
 /* The head: the light's bright tip, resting at the exit (or, at Downtown, beside the step being read). */
@@ -197,8 +199,8 @@
   opacity: 0; transition: opacity 200ms ease, translate 500ms var(--ease-arrive);
   pointer-events: none;
 }
-.point--left .scene__head, .point--bottom-left .scene__head { right: -25px; }
-.point--top-right .scene__head, .point--center .scene__head, .point--right .scene__head { left: -25px; }
+.point--left .scene__head, .point--bottom-left .scene__head, .point--center .scene__head { left: -25px; }
+.point--top-right .scene__head, .point--right .scene__head { right: -25px; }
 .scene[data-held][data-arrived] .scene__head { opacity: 1; }
 @media (max-width: 767px) {
   .point__node { left: -30px !important; right: auto !important; top: 24px; }

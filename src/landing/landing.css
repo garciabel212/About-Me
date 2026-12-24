@@ -24,7 +24,7 @@
 .scene__stage {
   position: sticky; top: 0; height: 100svh; box-sizing: border-box;
   display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px;
-  padding: calc(var(--header-h) + 6svh) var(--gutter) 56px;
+  padding: calc(var(--header-h) + clamp(16px, 4svh, 48px)) var(--gutter) 56px;
 }
 .point__anchor { position: absolute; top: 0; left: 0; width: 1px; height: 1px; scroll-margin-top: calc(var(--header-h) + 8px); }
 .scene__anchor { position: absolute; left: 0; width: 1px; height: 1px; }
@@ -90,7 +90,7 @@
 .tools__group ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font: 400 clamp(16px, 1.2vw, 19px)/1.4 var(--f-text); color: var(--text-2); }
 
 .work-note__shot { margin: 14px 0 0; }
-.work-note__shot img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(243, 244, 246, 0.16); }
+.work-note__shot img { display: block; width: auto; max-width: 100%; max-height: 38svh; height: auto; border-radius: 10px; border: 1px solid rgba(243, 244, 246, 0.16); }
 .work-note__shot figcaption { margin-top: 6px; font: 400 13px/1.4 var(--f-text); color: var(--text-2); }
 .work-note__steps { color: var(--text) !important; }
 
@@ -105,7 +105,8 @@
    never dimmed); the extra 48px carries a waiting part past that band too. */
 .scene__parts {
   display: grid;
-  padding: 20px 0 28px; margin: -20px 0 -28px;
+  /* The bottom band stays inside the text block, so bottom-aligned scenes (Sunset) keep clear of the disclosure. */
+  padding: 20px 0 28px; margin: -20px 0 0;
   overflow-x: visible; overflow-y: clip;
   -webkit-mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 28px), transparent);

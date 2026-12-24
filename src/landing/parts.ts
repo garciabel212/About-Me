@@ -6,11 +6,13 @@ export const COMPACT_QUERY = '(max-width: 767px), (max-height: 700px)';
 export type PartContent =
   | { kind: 'intro' }
   | { kind: 'role'; role: Role; half?: 1 | 2 }
-  | { kind: 'responsibilities'; role: Role; half?: 1 | 2 }
-  | { kind: 'step'; index: number }
-  | { kind: 'tools' }
+  /** Résumé lines `from` to `to` (exclusive): six long lines never fit one screen. */
+  | { kind: 'responsibilities'; role: Role; from: number; to: number }
+  /** `single`: the step rolls as its own part (compact screens), instead of lighting up in the shared list. */
+  | { kind: 'step'; index: number; single?: boolean }
+  | { kind: 'tools'; half?: 1 | 2 }
   | { kind: 'project'; item: WorkItem; half?: 1 | 2 }
-  | { kind: 'story'; item: WorkItem }
+  | { kind: 'story'; item: WorkItem; half?: 1 | 2 }
   | { kind: 'contact' }
   | { kind: 'about'; half?: 1 | 2 };
 
@@ -28,8 +30,10 @@ export interface Part {
 type Splittable = Extract<PartContent, { half?: 1 | 2 }>;
 
 /**
- * The parts of a point, in reading order. Every former "More" section is its own part. On compact
- * screens, roles, responsibilities, projects with a screenshot, and About split into two halves.
+ * The parts of a point, in reading order. Every former "More" section is its own part, and every part
+ * fits one screen (checked by the headless fit probe at five sizes). On compact screens, roles, projects
+ * with a screenshot, stories, Tools, and About split into two halves, the responsibilities go two lines a
+ * part instead of three, and each Expertise step rolls on its own.
  */
 export function partsFor(point: Point, compact: boolean): Part[] {
   const contents: { content: PartContent; anchors?: string[]; shared?: boolean }[] = [];
@@ -49,18 +53,23 @@ export function partsFor(point: Point, compact: boolean): Part[] {
     case 'experience':
       b.roles.forEach((role) => {
         addSplit({ kind: 'role', role }, [`exp-${role.id}`]);
-        // Only roles with résumé responsibilities (DLSG today) get that part.
-        if (role.details.length > 0) addSplit({ kind: 'responsibilities', role });
+        // Only roles with résumé responsibilities (DLSG today) get those parts.
+        const per = compact ? 2 : 3;
+        for (let from = 0; from < role.details.length; from += per) {
+          add({ kind: 'responsibilities', role, from, to: Math.min(role.details.length, from + per) });
+        }
       });
       break;
     case 'expertise':
-      b.steps.forEach((_, index) => contents.push({ content: { kind: 'step', index }, shared: true }));
-      add({ kind: 'tools' });
+      b.steps.forEach((_, index) =>
+        contents.push(compact ? { content: { kind: 'step', index, single: true } } : { content: { kind: 'step', index }, shared: true }),
+      );
+      addSplit({ kind: 'tools' });
       break;
     case 'work':
       b.items.forEach((item) => {
         addSplit({ kind: 'project', item }, [], Boolean(item.image));
-        add({ kind: 'story', item });
+        addSplit({ kind: 'story', item });
       });
       break;
     case 'connect':

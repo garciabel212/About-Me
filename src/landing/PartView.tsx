@@ -44,16 +44,16 @@ function RolePart({ role, half }: { role: Role; half?: 1 | 2 }) {
   );
 }
 
-function ResponsibilitiesPart({ role, half }: { role: Role; half?: 1 | 2 }) {
-  const lines = half === 1 ? role.details.slice(0, 3) : half === 2 ? role.details.slice(3) : role.details;
+function ResponsibilitiesPart({ role, from, to }: { role: Role; from: number; to: number }) {
+  const id = `resp-${role.id}-${from}`;
   return (
-    <article className="role-note" aria-labelledby={`resp-${role.id}${half === 2 ? '-2' : ''}`}>
+    <article className="role-note" aria-labelledby={id}>
       <p className="point__meta">{role.organization}</p>
-      <h3 id={`resp-${role.id}${half === 2 ? '-2' : ''}`}>
+      <h3 id={id}>
         Full responsibilities<span className="sr-only">: {role.organization}</span>
       </h3>
       <ul className="role-note__contributions">
-        {lines.map((d) => <li key={d}>{d}</li>)}
+        {role.details.slice(from, to).map((d) => <li key={d}>{d}</li>)}
       </ul>
     </article>
   );
@@ -88,27 +88,36 @@ function ProjectPart({ item, half }: { item: WorkItem; half?: 1 | 2 }) {
   );
 }
 
-function StoryPart({ item }: { item: WorkItem }) {
+function StoryPart({ item, half }: { item: WorkItem; half?: 1 | 2 }) {
+  const id = `${item.id}-story${half === 2 ? '-2' : ''}`;
   return (
-    <article className="work-note" aria-labelledby={`${item.id}-story`}>
+    <article className="work-note" aria-labelledby={id}>
       <p className="point__meta">{item.title}</p>
-      <h3 id={`${item.id}-story`}>
+      <h3 id={id}>
         The problem and my part<span className="sr-only">: {item.title}</span>
       </h3>
-      <p>{item.problem}</p>
-      {item.steps && <p className="work-note__steps">Workflow: {item.steps.join(' → ')}</p>}
-      <p><strong>My part.</strong> {item.contribution}</p>
+      {half !== 2 && <p>{item.problem}</p>}
+      {half !== 1 && (
+        <>
+          {item.steps && <p className="work-note__steps">Workflow: {item.steps.join(' → ')}</p>}
+          <p><strong>My part.</strong> {item.contribution}</p>
+        </>
+      )}
     </article>
   );
 }
 
-/** Expertise: the five steps as one list (they share a slot); the controller lights the step being read. */
-function Steps({ point }: { point: Point }) {
+/**
+ * Expertise: the five steps as one list (they share a slot) and the controller lights the step being
+ * read; or, on compact screens, just step `only`, lit, rolling as its own part.
+ */
+function Steps({ point, only }: { point: Point; only?: number }) {
   if (point.body.kind !== 'expertise') return null;
+  const steps = point.body.steps.map((s, i) => ({ s, i })).filter(({ i }) => only === undefined || i === only);
   return (
-    <ol className="point-steps">
-      {point.body.steps.map((s, i) => (
-        <li key={s.step} className="point-steps__step" data-on={i === 0 ? '' : undefined}>
+    <ol className="point-steps" start={only === undefined ? undefined : only + 1}>
+      {steps.map(({ s, i }) => (
+        <li key={s.step} className="point-steps__step" data-on={i === (only ?? 0) ? '' : undefined}>
           <h3>{s.step}</h3>
           <div className="point-steps__detail">
             {[...s.work, ...s.projects].map((p) => (
@@ -144,14 +153,15 @@ function Content({ point, content }: { point: Point; content: PartContent }) {
     case 'role':
       return <RolePart role={content.role} half={content.half} />;
     case 'responsibilities':
-      return <ResponsibilitiesPart role={content.role} half={content.half} />;
+      return <ResponsibilitiesPart role={content.role} from={content.from} to={content.to} />;
     case 'step':
-      return <Steps point={point} />;
-    case 'tools':
+      return <Steps point={point} only={content.single ? content.index : undefined} />;
+    case 'tools': {
       if (b.kind !== 'expertise') return null;
+      const groups = content.half === 1 ? b.groups.slice(0, 2) : content.half === 2 ? b.groups.slice(2) : b.groups;
       return (
         <div className="tools">
-          {b.groups.map((g) => (
+          {groups.map((g) => (
             <div key={g.name} className="tools__group">
               <h3>{g.name}</h3>
               <ul>{g.items.map((i) => <li key={i}>{i}</li>)}</ul>
@@ -159,10 +169,11 @@ function Content({ point, content }: { point: Point; content: PartContent }) {
           ))}
         </div>
       );
+    }
     case 'project':
       return <ProjectPart item={content.item} half={content.half} />;
     case 'story':
-      return <StoryPart item={content.item} />;
+      return <StoryPart item={content.item} half={content.half} />;
     case 'contact':
       if (b.kind !== 'connect') return null;
       return (

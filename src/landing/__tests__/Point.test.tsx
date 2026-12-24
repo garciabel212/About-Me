@@ -31,7 +31,7 @@ describe('PointSection', () => {
       expect(all[i]).toContain(`--parts:${n}`);
       expect(all[i].match(/class="scene__mark"/g)).toHaveLength(n);
     });
-    expect(renderCompact('brickell')).toContain('data-parts="6"');
+    expect(renderCompact('brickell')).toContain('data-parts="7"');
   });
 
   it('starts on the first slot with the rest waiting below', () => {
@@ -46,8 +46,8 @@ describe('PointSection', () => {
   });
 
   it('puts /#exp-globenet at Globenet’s part scroll position', () => {
-    expect(render('brickell')).toMatch(/<span class="scene__anchor" id="exp-globenet" style="top:calc\(\(2 \+ 0\.15\) \* var\(--part-scroll\)\)"><\/span>/);
-    expect(renderCompact('brickell')).toMatch(/id="exp-globenet" style="top:calc\(\(4 \+ 0\.15\) \* var\(--part-scroll\)\)"/);
+    expect(render('brickell')).toMatch(/<span class="scene__anchor" id="exp-globenet" style="top:calc\(\(3 \+ 0\.15\) \* var\(--part-scroll\)\)"><\/span>/);
+    expect(renderCompact('brickell')).toMatch(/id="exp-globenet" style="top:calc\(\(5 \+ 0\.15\) \* var\(--part-scroll\)\)"/);
     expect(render('brickell')).toMatch(/<span class="scene__anchor" id="exp-dlsg" style="top:0"><\/span>/);
     for (const id of ['exp-dlsg', 'exp-globenet']) expect(all.join('').match(new RegExp(`id="${id}"`, 'g'))).toHaveLength(1);
   });
@@ -71,15 +71,35 @@ describe('PointSection', () => {
     expect(all[1]).toMatch(/<h2 id="point-brickell-title" class="point__headline">Technology. People. Results.<\/h2>/);
   });
 
-  it('shows each role with its contributions, and DLSG’s full responsibilities as their own part', () => {
+  it('shows each role with its contributions, and DLSG’s full responsibilities as their own parts', () => {
     const out = all[1];
     expect(out).toContain('Digital Library Systems Group / Image Access');
     expect(out).toContain('October 2022 to Present');
     const slots = out.split('class="scene__part"');
     expect(slots[1]).toContain('Implementation.');
     expect(slots[2]).toContain('Full responsibilities');
-    expect(slots[2]).toContain('Support Account Executives with solution demonstrations');
-    expect(slots[3]).toContain('Globenet');
+    expect(slots[2]).toContain('Lead onsite and remote implementations');
+    expect(slots[2]).not.toContain('Support Account Executives');
+    expect(slots[3]).toContain('Support Account Executives with solution demonstrations');
+    expect(slots[4]).toContain('Globenet');
+  });
+
+  it('rolls each Expertise step on its own on compact screens, lit, with all of its examples', () => {
+    const slots = renderCompact('downtown').split('class="scene__part"').slice(1);
+    expect(slots).toHaveLength(7);
+    method.forEach((s, i) => {
+      expect(slots[i].match(/<li class="point-steps__step"/g)).toHaveLength(1);
+      expect(slots[i]).toContain('data-on=""');
+      for (const p of [...s.work, ...s.projects]) expect(slots[i]).toContain(p.text);
+    });
+  });
+
+  it('splits a project story on compact screens: the problem, then my part', () => {
+    const slots = renderCompact('bay').split('class="scene__part"').slice(1);
+    const story = slots.filter((x) => x.includes('The problem and my part'));
+    expect(story).toHaveLength(4);
+    expect(story[0]).not.toContain('My part.');
+    expect(story[1]).toContain('My part.');
   });
 
   it('lists every Expertise step with all of its examples, first one lit, then Tools', () => {

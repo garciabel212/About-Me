@@ -34,7 +34,7 @@ describe('FlightLanding', () => {
   });
 
   it('renders the desktop parts before the screen is measured', async () => {
-    expect(await render(true)).toContain('data-parts="3"');
+    expect(await render(true)).toContain('data-parts="4"');
   });
 
   it('hides scene text for the light to write only while motion is on', async () => {

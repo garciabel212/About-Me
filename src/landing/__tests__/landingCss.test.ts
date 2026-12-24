@@ -30,7 +30,8 @@ describe('scene styles', () => {
   });
 
   it('lands hash links just inside a scene’s hold, not short of it under the header', () => {
-    expect(css).toMatch(/\.scene \.point__anchor,\s*\.scene__anchor\s*\{[^}]*scroll-margin-top:\s*0/);
+    expect(css).toMatch(/\.point__anchor\s*\{\s*top:\s*2px/);
+    expect(css).not.toMatch(/scroll-margin/);
   });
 
   it('sets body text at 17px or more', () => {

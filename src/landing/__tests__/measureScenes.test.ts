@@ -56,9 +56,7 @@ describe('offsetWithin', () => {
 describe('measureScenes', () => {
   it('places the entry where it shows when the hold starts and the exit where it shows when the hold ends', () => {
     const [box] = measureScenes(landing([scene(1000, 3000, 34, 614)]), true);
-    expect(box.entry).toEqual({ x: 40, y: 1120 });
-    expect(box.exit).toEqual({ x: 40, y: 1000 + 2100 + 700, exit: true });
-    expect(box).toMatchObject({ top: 1000, height: 3000 });
+    expect(box).toEqual({ entry: { x: 40, y: 1120 }, exit: { x: 40, y: 1000 + 2100 + 700 } });
   });
 
   it('with motion off (no hold) puts both nodes where the text sits', () => {
@@ -74,7 +72,7 @@ describe('measureScenes', () => {
 
 describe('gapNodes', () => {
   it('pairs each scene’s exit with the next scene’s entry', () => {
-    const box = (i: number): SceneBox => ({ top: i, height: 1, entry: { x: i, y: i * 10 }, exit: { x: i, y: i * 10 + 5, exit: true } });
+    const box = (i: number): SceneBox => ({ entry: { x: i, y: i * 10 }, exit: { x: i, y: i * 10 + 5 } });
     const boxes = [0, 1, 2, 3, 4, 5].map(box);
     const gaps = gapNodes(boxes);
     expect(gaps).toHaveLength(5);
@@ -83,7 +81,7 @@ describe('gapNodes', () => {
   });
 
   it('bows out into the film when two scenes sit on the same side, instead of dropping in a straight line', () => {
-    const at = (x: number, y: number): SceneBox => ({ top: y, height: 900, entry: { x, y }, exit: { x, y: y + 700, exit: true } });
+    const at = (x: number, y: number): SceneBox => ({ entry: { x, y }, exit: { x, y: y + 700 } });
     const [left] = gapNodes([at(39, 0), at(39, 1200)], 1440);
     expect(left).toHaveLength(3);
     expect(left[1].x).toBeGreaterThan(39 + 1440 * 0.15); // toward the middle of the screen

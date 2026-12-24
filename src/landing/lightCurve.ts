@@ -2,8 +2,6 @@
 export interface Node {
   x: number;
   y: number;
-  /** A scene's exit: where the light leaves for the next stop. */
-  exit?: boolean;
 }
 
 export interface Sample {

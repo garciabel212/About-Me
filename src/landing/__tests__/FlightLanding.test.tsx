@@ -18,17 +18,11 @@ async function render(motion: boolean) {
 }
 
 describe('FlightLanding', () => {
-  it('lays out the film, the light, and six points with gaps where the camera flies', async () => {
+  it('lays out the film, the light, and six scenes with gaps where the camera flies', async () => {
     const out = await render(true);
     expect(out).toContain('<div class="landing" data-arrive="on">');
     expect(out).toContain('class="film"');
     expect(out).toContain('class="light-path"');
-    expect(out.match(/data-point="/g)).toHaveLength(6);
-    expect(out.match(/class="landing__gap"/g)).toHaveLength(5);
-  });
-
-  it('lays out six scenes with five gaps where the camera flies', async () => {
-    const out = await render(true);
     expect(out.match(/class="point point--[a-z-]+ scene"/g)).toHaveLength(6);
     expect(out.match(/class="landing__gap"/g)).toHaveLength(5);
   });

@@ -3,7 +3,7 @@ import { onPageScroll } from '../pageScroll';
 
 const { create, kill } = vi.hoisted(() => {
   const end = vi.fn();
-  return { kill: end, create: vi.fn((_: Record<string, unknown>) => ({ kill: end })) };
+  return { kill: end, create: vi.fn<(options: Record<string, unknown>) => { kill: () => void }>(() => ({ kill: end })) };
 });
 vi.mock('gsap', () => ({ gsap: { registerPlugin: () => {} } }));
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: { create } }));

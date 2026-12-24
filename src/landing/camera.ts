@@ -15,7 +15,6 @@ export interface Camera {
   /** Translations for the film and text planes, or null for no sway. */
   setSway(film: string | null, text: string | null): void;
   setPush(push: number): void;
-  reset(): void;
 }
 
 const cameras = new WeakMap<HTMLElement, Camera>();
@@ -43,11 +42,6 @@ export function cameraFor(root: HTMLElement): Camera {
     },
     setPush(p) {
       push = p;
-      write();
-    },
-    reset() {
-      sway = null;
-      push = 1;
       write();
     },
   };

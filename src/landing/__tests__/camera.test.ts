@@ -35,7 +35,7 @@ describe('cameraFor', () => {
     cam.setSway(null, null);
     expect(film[0].style.scale).toBe('1.0500');
     expect(film[0].style.translate).toBe('');
-    cam.reset();
+    cam.setPush(1);
     expect(film[0].style.scale).toBe('');
   });
 

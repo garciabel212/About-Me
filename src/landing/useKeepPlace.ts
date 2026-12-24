@@ -39,7 +39,7 @@ function trackOf(root: HTMLElement, held: boolean, breaks: Breaks): Track {
  * them back: it runs by itself whenever the landing is laid out anew, and useScenes calls it before it reads the scroll
  * position, so no scene ever lights up for a place the reader is not in.
  */
-export function useKeepPlace(root: RefObject<HTMLElement | null>, held: boolean, breaks: Breaks): () => void {
+export function useKeepPlace(rootRef: RefObject<HTMLElement | null>, held: boolean, breaks: Breaks): () => void {
   const lenis = useLenis();
   const place = useRef<Place | null>(null);
   /** The stops as the landing last settled. They only move when it changes size, so scrolling never measures them. */
@@ -49,7 +49,7 @@ export function useKeepPlace(root: RefObject<HTMLElement | null>, held: boolean,
   const put = useRef(-1);
 
   const settle = useCallback(() => {
-    const el = root.current;
+    const el = rootRef.current;
     if (!el) return;
     size.current = sizeOf(el);
     track.current = trackOf(el, held, breaks);
@@ -58,10 +58,10 @@ export function useKeepPlace(root: RefObject<HTMLElement | null>, held: boolean,
     const y = scrollFor(track.current, place.current);
     if (Math.abs(y - window.scrollY) > 1) window.scrollTo({ top: y, behavior: 'instant' });
     put.current = window.scrollY;
-  }, [root, held, breaks, lenis]);
+  }, [rootRef, held, breaks, lenis]);
 
   useLayoutEffect(() => {
-    const el = root.current;
+    const el = rootRef.current;
     if (!el) return;
     settle();
     const note = () => {
@@ -77,7 +77,7 @@ export function useKeepPlace(root: RefObject<HTMLElement | null>, held: boolean,
       ro.disconnect();
       window.removeEventListener('scroll', note);
     };
-  }, [root, settle]);
+  }, [rootRef, settle]);
 
   return settle;
 }

@@ -43,11 +43,9 @@
   display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px;
   padding: calc(var(--header-h) + clamp(16px, 4svh, 48px)) var(--gutter) 56px;
 }
-.point__anchor { position: absolute; top: 0; left: 0; width: 1px; height: 1px; scroll-margin-top: calc(var(--header-h) + 8px); }
-.scene__anchor { position: absolute; left: 0; width: 1px; height: 1px; }
-/* A scene holds from its very top, so hash links land there (2px in, clear of rounding), not under the header. */
-.scene .point__anchor, .scene__anchor { scroll-margin-top: 0; }
-.scene .point__anchor { top: 2px; }
+/* A scene holds from its very top, so hash links land there (2px in, clear of rounding), with no margin for the header. */
+.point__anchor, .scene__anchor { position: absolute; left: 0; width: 1px; height: 1px; }
+.point__anchor { top: 2px; }
 .point__body {
   position: relative; max-width: var(--text-max); align-self: start;
   isolation: isolate;

@@ -16,7 +16,10 @@ export const TEXT_ZONES: Record<StopId, Range> = {
   sunset: [0.04, 0.43],
 };
 
-/** Clear film kept between the text and the landmark (px): more than the camera's sway and push-in can take. */
+/**
+ * Clear film between the text and the landmark (px). The camera's sway and push-in can close it for a moment; the shade
+ * behind the text keeps it readable then.
+ */
 const PAD = 20;
 
 /**

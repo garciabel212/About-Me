@@ -4,8 +4,6 @@ import { holdSpan } from './scenes';
 
 /** A scene as the light sees it, in landing coordinates. */
 export interface SceneBox {
-  top: number;
-  height: number;
   /** Where the entry node shows when the scene starts holding (the light arrives here). */
   entry: Node;
   /** Where the exit node shows when the scene stops holding (the light leaves from here). */
@@ -64,14 +62,11 @@ export function measureScenes(root: HTMLElement, held: boolean): SceneBox[] {
     const b = s.getBoundingClientRect();
     const top = b.top - r.top;
     const left = b.left - r.left;
-    const height = s.offsetHeight;
     const e = nodeIn(stage, entryNode);
     const x = nodeIn(stage, exitNode);
     return [{
-      top,
-      height,
       entry: { x: left + e.x, y: top + e.y },
-      exit: { x: left + x.x, y: top + (held ? Math.max(0, height - stage.offsetHeight) : 0) + x.y, exit: true },
+      exit: { x: left + x.x, y: top + (held ? Math.max(0, s.offsetHeight - stage.offsetHeight) : 0) + x.y },
     }];
   });
 }

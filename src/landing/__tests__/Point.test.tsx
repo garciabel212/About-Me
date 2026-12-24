@@ -4,13 +4,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { contact, method } from '@/data/content';
 import PointSection from '../Point';
-import { partsFor } from '../parts';
+import { partsFor, type Breaks } from '../parts';
 import { points } from '../points';
 
 const html = (node: ReactNode) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
 const byId = (id: string) => points.find((p) => p.id === id)!;
-const render = (id: string) => html(<PointSection point={byId(id)} compact={false} />);
-const renderCompact = (id: string) => html(<PointSection point={byId(id)} compact />);
+const render = (id: string, breaks: Breaks = {}) => html(<PointSection point={byId(id)} breaks={breaks} />);
+/** Every part of a point that can split, split as a small phone would: the list into single steps, the rest in two. */
+const small = (id: string): Breaks =>
+  Object.fromEntries(partsFor(byId(id)).map((p) => [p.key, p.content.kind === 'step' ? [0, 1, 2, 3, 4] : [0, 1]]));
+const slotsOf = (out: string) => out.split('class="scene__part"').slice(1);
 const all = points.map((p) => render(p.id));
 
 describe('PointSection', () => {
@@ -26,19 +29,19 @@ describe('PointSection', () => {
 
   it('renders each point as a scene with one scroll length per part', () => {
     points.forEach((p, i) => {
-      const n = partsFor(p, false).length;
+      const n = partsFor(p).length;
       expect(all[i]).toContain(`data-parts="${n}"`);
       expect(all[i]).toContain(`--parts:${n}`);
       expect(all[i].match(/class="scene__mark"/g)).toHaveLength(n);
     });
-    expect(renderCompact('brickell')).toContain('data-parts="7"');
+    expect(render('brickell', small('brickell'))).toContain('data-parts="6"');
   });
 
   it('starts on the first slot with the rest waiting below', () => {
     const out = render('bay');
     expect(out.match(/data-state="active"/g)).toHaveLength(1);
     expect(out.match(/data-state="before"/g)).toHaveLength(3);
-    expect(out).toMatch(/<div class="scene__part" data-slot="0" data-state="active">/);
+    expect(out).toMatch(/<div class="scene__part" data-part="bay:0" data-slot="0" data-state="active">/);
   });
 
   it('hides nothing behind "More"', () => {
@@ -46,8 +49,9 @@ describe('PointSection', () => {
   });
 
   it('puts /#exp-globenet at Globenet’s part scroll position', () => {
-    expect(render('brickell')).toMatch(/<span class="scene__anchor" id="exp-globenet" style="top:calc\(\(3 \+ 0\.15\) \* var\(--part-scroll\)\)"><\/span>/);
-    expect(renderCompact('brickell')).toMatch(/id="exp-globenet" style="top:calc\(\(5 \+ 0\.15\) \* var\(--part-scroll\)\)"/);
+    expect(render('brickell')).toMatch(/<span class="scene__anchor" id="exp-globenet" style="top:calc\(\(2 \+ 0\.15\) \* var\(--part-scroll\)\)"><\/span>/);
+    // Wherever the splits put it: two pages each for DLSG and its responsibilities come first here.
+    expect(render('brickell', small('brickell'))).toMatch(/id="exp-globenet" style="top:calc\(\(4 \+ 0\.15\) \* var\(--part-scroll\)\)"/);
     expect(render('brickell')).toMatch(/<span class="scene__anchor" id="exp-dlsg" style="top:0"><\/span>/);
     for (const id of ['exp-dlsg', 'exp-globenet']) expect(all.join('').match(new RegExp(`id="${id}"`, 'g'))).toHaveLength(1);
   });
@@ -71,35 +75,49 @@ describe('PointSection', () => {
     expect(all[1]).toMatch(/<h2 id="point-brickell-title" class="point__headline">Technology. People. Results.<\/h2>/);
   });
 
-  it('shows each role with its contributions, and DLSG’s full responsibilities as their own parts', () => {
-    const out = all[1];
-    expect(out).toContain('Digital Library Systems Group / Image Access');
-    expect(out).toContain('October 2022 to Present');
-    const slots = out.split('class="scene__part"');
-    expect(slots[1]).toContain('Implementation.');
-    expect(slots[2]).toContain('Full responsibilities');
-    expect(slots[2]).toContain('Lead onsite and remote implementations');
-    expect(slots[2]).not.toContain('Support Account Executives');
-    expect(slots[3]).toContain('Support Account Executives with solution demonstrations');
-    expect(slots[4]).toContain('Globenet');
+  it('shows each role with its contributions, and DLSG’s full responsibilities as their own part', () => {
+    const slots = slotsOf(render('brickell'));
+    expect(slots).toHaveLength(3);
+    expect(slots[0]).toContain('Digital Library Systems Group / Image Access');
+    expect(slots[0]).toContain('October 2022 to Present');
+    expect(slots[0]).toContain('Implementation.');
+    expect(slots[1]).toContain('Full responsibilities');
+    expect(slots[1].match(/<li data-block/g)).toHaveLength(6);
+    expect(slots[2]).toContain('Globenet');
   });
 
-  it('rolls each Expertise step on its own on compact screens, lit, with all of its examples', () => {
-    const slots = renderCompact('downtown').split('class="scene__part"').slice(1);
-    expect(slots).toHaveLength(7);
+  it('declares the blocks each part can be split at', () => {
+    const count = (id: string, slot: number) => (slotsOf(render(id))[slot].match(/data-block=""/g) ?? []).length;
+    expect(count('river', 0)).toBe(2); // who I am and how to reach me; the quick facts
+    expect(count('brickell', 0)).toBe(5); // title and dates; summary; three contributions
+    expect(count('bay', 0)).toBe(1); // no screenshot
+    expect(count('bay', 2)).toBe(2); // what it does and the link; the screenshot
+    expect(count('bay', 1)).toBe(3); // the problem; the workflow; my part
+    expect(count('downtown', 1)).toBe(4); // each group of tools
+    expect(count('sunset', 0)).toBe(2);
+    expect(count('sunset', 1)).toBe(3); // the bio; education; the other facts and every way to reach me
+  });
+
+  it('splits a part into pages without losing or repeating a block, and says again what each page is about', () => {
+    for (const p of points) {
+      const breaks = small(p.id);
+      const pieces = (out: string) => (out.match(/data-block=""/g) ?? []).length;
+      if (p.id !== 'downtown') expect(pieces(render(p.id, breaks)), p.id).toBe(pieces(render(p.id)));
+    }
+    const [, two] = slotsOf(render('brickell', small('brickell')));
+    expect(two).not.toContain('Service Engineer');
+    expect(two).toContain('<p class="point__meta" id="role-dlsg-1">Digital Library Systems Group / Image Access</p>');
+    expect(two).toContain('Implementation.');
+  });
+
+  it('rolls each Expertise step on its own when the list does not fit, lit, with all of its examples', () => {
+    const slots = slotsOf(render('downtown', { 'downtown:0': [0, 1, 2, 3, 4] }));
+    expect(slots).toHaveLength(6);
     method.forEach((s, i) => {
       expect(slots[i].match(/<li class="point-steps__step"/g)).toHaveLength(1);
       expect(slots[i]).toContain('data-on=""');
       for (const p of [...s.work, ...s.projects]) expect(slots[i]).toContain(p.text);
     });
-  });
-
-  it('splits a project story on compact screens: the problem, then my part', () => {
-    const slots = renderCompact('bay').split('class="scene__part"').slice(1);
-    const story = slots.filter((x) => x.includes('The problem and my part'));
-    expect(story).toHaveLength(4);
-    expect(story[0]).not.toContain('My part.');
-    expect(story[1]).toContain('My part.');
   });
 
   it('lists every Expertise step with all of its examples, first one lit, then Tools', () => {
@@ -121,28 +139,27 @@ describe('PointSection', () => {
 
   it('flags the scene whose parts light up in a list instead of rolling', () => {
     expect(render('downtown')).toMatch(/<section [^>]*data-list=""/);
-    expect(renderCompact('downtown')).not.toContain('data-list'); // there each step rolls on its own
+    expect(render('downtown', small('downtown'))).not.toContain('data-list'); // there each step rolls on its own
     for (const id of ['river', 'brickell', 'bay', 'beach', 'sunset']) expect(render(id)).not.toContain('data-list');
   });
 
   it('starts every part with its heading, never with a small line above it', () => {
-    for (const compact of [false, true]) {
-      for (const p of points) {
-        const out = html(<PointSection point={p} compact={compact} />);
+    for (const p of points) {
+      for (const out of [render(p.id), render(p.id, small(p.id))]) {
         expect(out, p.id).not.toMatch(/class="(?:point__meta|part-note)"[^>]*>(?:(?!<\/?(?:p|h3|div)\b).)*<\/(?:p|span)>\s*<h3/);
       }
     }
   });
 
   it('names the project first on its story part, so the heading holds still as the part rolls', () => {
-    expect(render('bay')).toContain('Service Map Planner<span class="sr-only">: </span><span class="part-note">The problem and my part</span></h3>');
-    expect(render('brickell')).toContain('Full responsibilities<span class="sr-only">: </span><span class="part-note">Digital Library Systems Group / Image Access</span></h3>');
+    expect(render('bay')).toContain('<span class="part-title" data-repeat="">Service Map Planner</span><span class="sr-only">: </span><span class="part-note">The problem and my part</span></h3>');
+    expect(render('brickell')).toContain('<span class="part-title">Full responsibilities</span><span class="sr-only">: </span><span class="part-note">Digital Library Systems Group / Image Access</span></h3>');
   });
 
   it('marks the long responsibility lines as a list, and leaves the labelled contributions flush', () => {
     const out = render('brickell');
-    expect(out.match(/<ul class="role-note__lines">/g)).toHaveLength(2);
-    expect(out.match(/<ul class="role-note__contributions">/g)).toHaveLength(2);
+    expect(out.match(/<ul class="role-note__lines">/g)).toHaveLength(1);
+    expect(out.match(/<p data-block="" class="role-note__contribution">/g)).toHaveLength(6);
   });
 
   it('states each fact about me once in the About part', () => {
@@ -168,6 +185,12 @@ describe('PointSection', () => {
       expect(img).toContain('height="500"');
       expect(img).toContain('loading="lazy"');
     }
+  });
+
+  it('says what a project is and where to read more before its screenshot, the same for every project', () => {
+    const aac = slotsOf(render('bay'))[2];
+    expect(aac.indexOf('work-note__outcome')).toBeLessThan(aac.indexOf('Read the case study'));
+    expect(aac.indexOf('Read the case study')).toBeLessThan(aac.indexOf('<figure'));
   });
 
   it('links every project to its case study', () => {

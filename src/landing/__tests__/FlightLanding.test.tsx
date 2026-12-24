@@ -33,8 +33,9 @@ describe('FlightLanding', () => {
     expect(out.match(/class="landing__gap"/g)).toHaveLength(5);
   });
 
-  it('renders the desktop parts before the screen is measured', async () => {
-    expect(await render(true)).toContain('data-parts="4"');
+  it('renders every part whole before the screen is measured', async () => {
+    const out = await render(true);
+    expect([...out.matchAll(/data-parts="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([1, 3, 6, 4, 4, 2]);
   });
 
   it('hides scene text for the light to write only while motion is on', async () => {

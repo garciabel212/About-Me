@@ -1,86 +1,88 @@
 import type { Point, Role, WorkItem } from './points';
 
-/** Short or narrow screens, where a long part splits in two so every part still fits one screen. */
-export const COMPACT_QUERY = '(max-width: 767px), (max-height: 700px)';
-
 export type PartContent =
   | { kind: 'intro' }
-  | { kind: 'role'; role: Role; half?: 1 | 2 }
-  /** Résumé lines `from` to `to` (exclusive): six long lines never fit one screen. */
-  | { kind: 'responsibilities'; role: Role; from: number; to: number }
-  /** `single`: the step rolls as its own part (compact screens), instead of lighting up in the shared list. */
+  | { kind: 'role'; role: Role }
+  | { kind: 'responsibilities'; role: Role }
+  /** `single`: the step rolls as its own part, instead of lighting up in the shared list. */
   | { kind: 'step'; index: number; single?: boolean }
-  | { kind: 'tools'; half?: 1 | 2 }
-  | { kind: 'project'; item: WorkItem; half?: 1 | 2 }
-  | { kind: 'story'; item: WorkItem; half?: 1 | 2 }
+  | { kind: 'tools' }
+  | { kind: 'project'; item: WorkItem }
+  | { kind: 'story'; item: WorkItem }
   | { kind: 'contact' }
-  | { kind: 'about'; half?: 1 | 2 };
+  | { kind: 'about' };
 
 /** One screen of a scene: the parts of a point take turns in the stop's open text zone. */
 export interface Part {
   /** Unique within the page, e.g. "brickell-1". */
   id: string;
+  /** Which part this is however it is split, e.g. "brickell:1": what its breaks are stored under. */
+  key: string;
   /** Hash ids that land on this part (the role deep links). */
   anchors: string[];
   /** Parts with the same slot share one rolled block (Expertise's five steps). */
   slot: number;
   content: PartContent;
+  /** The blocks of the content shown here, from `from` up to (not including) `to`: all of them unless it was split. */
+  from: number;
+  to: number;
 }
 
-type Splittable = Extract<PartContent, { half?: 1 | 2 }>;
+/** Where the parts too tall for this screen are split: the first block of each of their pages, by part key. */
+export type Breaks = Readonly<Record<string, readonly number[]>>;
 
-/**
- * The parts of a point, in reading order. Every former "More" section is its own part, and every part
- * fits one screen (checked by the headless fit probe at five sizes). On compact screens, roles, projects
- * with a screenshot, stories, Tools, and About split into two halves, the responsibilities go two lines a
- * part instead of three, and each Expertise step rolls on its own.
- */
-export function partsFor(point: Point, compact: boolean): Part[] {
-  const contents: { content: PartContent; anchors?: string[]; shared?: boolean }[] = [];
-  const add = (content: PartContent, anchors: string[] = []) => contents.push({ content, anchors });
-  const addSplit = (content: Splittable, anchors: string[] = [], split = true) => {
-    if (compact && split) {
-      add({ ...content, half: 1 } as PartContent, anchors);
-      add({ ...content, half: 2 } as PartContent);
-    } else add(content, anchors);
-  };
+/** Every part whole: what is measured first, and what is shown when scenes do not hold. */
+export const UNSPLIT: Breaks = {};
 
+type Subject = { content: PartContent; anchors?: string[] } | { steps: number };
+
+/** What a point's parts are about, in reading order. Every former "More" section is its own part. */
+function subjects(point: Point): Subject[] {
   const b = point.body;
   switch (b.kind) {
     case 'intro':
-      add({ kind: 'intro' });
-      break;
+      return [{ content: { kind: 'intro' } }];
     case 'experience':
-      b.roles.forEach((role) => {
-        addSplit({ kind: 'role', role }, [`exp-${role.id}`]);
-        // Only roles with résumé responsibilities (DLSG today) get those parts.
-        const per = compact ? 2 : 3;
-        for (let from = 0; from < role.details.length; from += per) {
-          add({ kind: 'responsibilities', role, from, to: Math.min(role.details.length, from + per) });
-        }
-      });
-      break;
+      return b.roles.flatMap((role): Subject[] => [
+        { content: { kind: 'role', role }, anchors: [`exp-${role.id}`] },
+        // Only roles with résumé responsibilities (DLSG today) get that part.
+        ...(role.details.length > 0 ? [{ content: { kind: 'responsibilities' as const, role } }] : []),
+      ]);
     case 'expertise':
-      b.steps.forEach((_, index) =>
-        contents.push(compact ? { content: { kind: 'step', index, single: true } } : { content: { kind: 'step', index }, shared: true }),
-      );
-      addSplit({ kind: 'tools' });
-      break;
+      return [{ steps: b.steps.length }, { content: { kind: 'tools' } }];
     case 'work':
-      b.items.forEach((item) => {
-        addSplit({ kind: 'project', item }, [], Boolean(item.image));
-        addSplit({ kind: 'story', item });
-      });
-      break;
+      return b.items.flatMap((item): Subject[] => [{ content: { kind: 'project', item } }, { content: { kind: 'story', item } }]);
     case 'connect':
-      add({ kind: 'contact' });
-      addSplit({ kind: 'about' });
-      break;
+      return [{ content: { kind: 'contact' } }, { content: { kind: 'about' } }];
   }
+}
 
+/**
+ * The parts of a point, in reading order. A part too tall for the screen comes back as several, each with some of its
+ * blocks (`breaks`, measured by useFit): text is split, never shrunk. The Expertise list, when it does not fit, rolls
+ * one step at a time instead of lighting up in place.
+ */
+export function partsFor(point: Point, breaks: Breaks = UNSPLIT): Part[] {
+  const parts: Part[] = [];
   let slot = -1;
-  return contents.map((c, n) => {
-    if (!(c.shared && n > 0 && contents[n - 1].shared)) slot += 1;
-    return { id: `${point.id}-${n}`, anchors: c.anchors ?? [], slot, content: c.content };
+  subjects(point).forEach((subject, n) => {
+    const key = `${point.id}:${n}`;
+    const add = (content: PartContent, from = 0, to = Infinity, anchors: string[] = []) =>
+      parts.push({ id: `${point.id}-${parts.length}`, key, anchors, slot, content, from, to });
+    if ('steps' in subject) {
+      const single = key in breaks;
+      if (!single) slot += 1;
+      for (let index = 0; index < subject.steps; index += 1) {
+        if (single) slot += 1;
+        add(single ? { kind: 'step', index, single } : { kind: 'step', index });
+      }
+      return;
+    }
+    const pages = breaks[key] ?? [0];
+    pages.forEach((from, i) => {
+      slot += 1;
+      add(subject.content, from, pages[i + 1], i === 0 ? subject.anchors : []);
+    });
   });
+  return parts;
 }

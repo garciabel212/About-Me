@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import PartView from './PartView';
-import { partsFor } from './parts';
+import { partsFor, type Breaks } from './parts';
 import type { Point } from './points';
 import { markStops } from './scenes';
 
@@ -16,8 +16,8 @@ function anchorTop(index: number): string {
  * mark per part, so it is always where the reading is and leaves for the next stop from the end.
  * Anchors keep the old deep links working and land role links on their own part.
  */
-export default function PointSection({ point, compact }: { point: Point; compact: boolean }) {
-  const parts = partsFor(point, compact);
+export default function PointSection({ point, breaks }: { point: Point; breaks: Breaks }) {
+  const parts = partsFor(point, breaks);
   const titleId = `point-${point.id}-title`;
   const b = point.body;
   // One rolled block per slot: Expertise's five steps share the first.
@@ -53,7 +53,7 @@ export default function PointSection({ point, compact }: { point: Point; compact
             )}
             <div className="scene__parts">
               {slots.map((p) => (
-                <div key={p.id} className="scene__part" data-slot={p.slot} data-state={p.slot === 0 ? 'active' : 'before'}>
+                <div key={p.id} className="scene__part" data-part={p.key} data-slot={p.slot} data-state={p.slot === 0 ? 'active' : 'before'}>
                   <PartView point={point} part={p} />
                 </div>
               ))}

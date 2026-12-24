@@ -1,10 +1,10 @@
-import { useEffect, type RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useLenis } from '@/components/motion/SmoothScroll';
 import { cameraFor } from './camera';
 import { offsetWithin } from './measureScenes';
-import { partsFor } from './parts';
+import { partsFor, type Breaks } from './parts';
 import { points } from './points';
 import { markStops, partScrollY, sceneFrame, slotStates, stepIn, type Hold } from './scenes';
 
@@ -32,12 +32,12 @@ interface Scene {
   rows: HTMLElement[];
 }
 
-function sceneFrom(section: HTMLElement, compact: boolean): Scene {
+function sceneFrom(section: HTMLElement, breaks: Breaks): Scene {
   const point = points.find((p) => p.id === section.dataset.point);
   const all = (sel: string) => [...section.querySelectorAll<HTMLElement>(sel)];
   return {
     section,
-    slots: point ? partsFor(point, compact).map((p) => p.slot) : [0],
+    slots: point ? partsFor(point, breaks).map((p) => p.slot) : [0],
     body: section.querySelector<HTMLElement>('.point__body')!,
     parts: all('.scene__part'),
     rail: section.querySelector<HTMLElement>('.scene__rail')!,
@@ -85,11 +85,10 @@ function showPart(scene: Scene, active: number, feather: number, glide: boolean)
   });
   const even = markStops(slots.length, height);
   const stops = markStops(slots.length, height, lines);
-  if (lines.length) {
-    marks.forEach((m, k) => {
-      m.style.translate = `0 ${(stops[k] - even[k]).toFixed(1)}px`;
-    });
-  }
+  marks.forEach((m, k) => {
+    // Written either way: a list that has just split into single steps leaves its old offsets on the marks.
+    m.style.translate = lines.length ? `0 ${(stops[k] - even[k]).toFixed(1)}px` : '';
+  });
   scene.head.style.translate = `0 ${stops[active].toFixed(1)}px`;
   scene.lit.style.transform = `scaleY(${(height > 0 ? stops[active] / height : 0).toFixed(4)})`;
 
@@ -114,10 +113,11 @@ function loadShots(section: HTMLElement | undefined): void {
  * attributes and styles when it changes; CSS does the motion. With motion off it only resets the camera:
  * the still layout needs no driving.
  */
-export function useScenes(root: RefObject<HTMLElement | null>, opts: { motion: boolean; reduced: boolean; compact: boolean }): void {
-  const { motion, reduced, compact } = opts;
+export function useScenes(root: RefObject<HTMLElement | null>, opts: { motion: boolean; reduced: boolean; breaks: Breaks }): void {
+  const { motion, reduced, breaks } = opts;
   const lenis = useLenis();
-  useEffect(() => {
+  // Before paint: when the parts split again (a resize), the part being read is in place from the first frame.
+  useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
     const camera = cameraFor(el);
@@ -126,7 +126,7 @@ export function useScenes(root: RefObject<HTMLElement | null>, opts: { motion: b
       return;
     }
     gsap.registerPlugin(ScrollTrigger);
-    const scenes = [...el.querySelectorAll<HTMLElement>('[data-point]')].map((s) => sceneFrom(s, compact));
+    const scenes = [...el.querySelectorAll<HTMLElement>('[data-point]')].map((s) => sceneFrom(s, breaks));
     let feather = 0;
     let holds: Hold[] = [];
     let prev = scenes.map(() => -1);
@@ -176,13 +176,16 @@ export function useScenes(root: RefObject<HTMLElement | null>, opts: { motion: b
       if (text.classList.contains('scene__text') && e.propertyName.includes('mask')) text.closest('[data-point]')?.setAttribute('data-written', '');
     };
 
-    // Keyboard users: focusing a link in a part that is not showing scrolls that part in.
+    // Keyboard users: focusing a link in a part (or a step of the list) that is not showing scrolls it in.
     const onFocus = (e: FocusEvent) => {
-      const part = (e.target as Element | null)?.closest?.<HTMLElement>('.scene__part');
-      if (!part || part.dataset.state === 'active') return;
+      const target = e.target as Element | null;
+      const part = target?.closest?.<HTMLElement>('.scene__part');
+      if (!part) return;
       const i = scenes.findIndex((s) => s.section.contains(part));
-      const k = scenes[i]?.slots.indexOf(Number(part.dataset.slot)) ?? -1;
-      if (k < 0 || !holds[i]) return;
+      if (i < 0 || !holds[i]) return;
+      const row = Math.max(0, scenes[i].rows.findIndex((r) => r.contains(target)));
+      const k = scenes[i].slots.indexOf(Number(part.dataset.slot)) + row;
+      if (k === shown[i]) return;
       const y = partScrollY(holds[i], k);
       if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
       else window.scrollTo(0, y);
@@ -205,5 +208,5 @@ export function useScenes(root: RefObject<HTMLElement | null>, opts: { motion: b
       scenes.forEach((s) => s.section.removeAttribute('data-held'));
       camera.setPush(1);
     };
-  }, [root, motion, reduced, compact, lenis]);
+  }, [root, motion, reduced, breaks, lenis]);
 }

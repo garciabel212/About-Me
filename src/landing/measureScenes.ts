@@ -12,7 +12,10 @@ export interface SceneBox {
 
 type Offsets = { offsetTop: number; offsetLeft: number; offsetParent: Element | null };
 
-/** Layout offset of `el` inside `ancestor`: an offsetTop/Left chain, so transforms (the camera sway) never count. */
+/**
+ * Layout offset of `el` inside `ancestor`: an offsetTop/Left chain, so transforms (the camera sway) never count.
+ * The ancestor must be positioned, or the chain skips it and would silently count from the top of the page.
+ */
 export function offsetWithin(el: HTMLElement, ancestor: HTMLElement): { x: number; y: number } {
   let x = 0;
   let y = 0;
@@ -22,6 +25,8 @@ export function offsetWithin(el: HTMLElement, ancestor: HTMLElement): { x: numbe
     y += node.offsetTop;
     node = node.offsetParent as Offsets | null;
   }
+  // Loud while developing; for a visitor, a light a little out of place beats a page that is gone.
+  if (!node && import.meta.env.DEV) throw new Error('offsetWithin: the ancestor is not positioned (or not an ancestor)');
   return { x, y };
 }
 

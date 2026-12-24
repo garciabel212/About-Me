@@ -3,9 +3,11 @@ import { AI_DISCLOSURE } from '@/flight/disclosure';
 import Film from './Film';
 import LightPath from './LightPath';
 import PointSection from './Point';
+import { UNSPLIT } from './parts';
 import { points } from './points';
 import { useCameraSway } from './sway';
-import { useCompact, useMatches } from './useCompact';
+import { useFit } from './useFit';
+import { useMatches } from './useMatches';
 import { useScenes } from './useScenes';
 import './landing.css';
 
@@ -18,21 +20,23 @@ const POINT_IDS = points.map((p) => p.id);
  */
 export default function FlightLanding({ motion }: { motion: boolean }) {
   const root = useRef<HTMLDivElement>(null);
-  const compact = useCompact();
   const reduced = useMatches('(prefers-reduced-motion: reduce)');
-  useCameraSway(root, motion);
-  useScenes(root, { motion, reduced, compact });
+  const { breaks, holds } = useFit(root, motion);
+  // A screen too short to hold a scene (a phone on its side) gets the still layout: everything simply scrolls.
+  const moving = motion && holds;
+  useCameraSway(root, moving);
+  useScenes(root, { motion: moving, reduced, breaks });
   // Rendered, not set later: scene text is hidden for the light to write from the very first paint (no flash).
-  const arrive = motion ? (reduced ? 'fade' : 'on') : undefined;
+  const arrive = moving ? (reduced ? 'fade' : 'on') : undefined;
   return (
-    <div ref={root} className={`landing${motion ? '' : ' landing--still'}`} data-arrive={arrive}>
-      <Film motion={motion} pointIds={POINT_IDS} />
+    <div ref={root} className={`landing${moving ? '' : ' landing--still'}`} data-arrive={arrive}>
+      <Film motion={moving} pointIds={POINT_IDS} />
       <div className="landing__veil" aria-hidden="true" />
-      <LightPath motion={motion} />
+      <LightPath motion={moving} />
       {points.map((p, i) => (
         <Fragment key={p.id}>
           {i > 0 && <div className="landing__gap" aria-hidden="true" />}
-          <PointSection point={p} compact={compact} />
+          <PointSection point={p} breaks={moving ? breaks : UNSPLIT} />
         </Fragment>
       ))}
       <div className="landing__veil--bottom" aria-hidden="true" />

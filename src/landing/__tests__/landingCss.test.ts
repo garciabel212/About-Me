@@ -56,7 +56,17 @@ describe('scene styles', () => {
 
   it('stacks everything in normal flow with motion off', () => {
     expect(css).toMatch(/\.landing--still \.scene\s*\{[^}]*height:\s*auto/);
-    expect(css).toMatch(/\.landing--still \.scene__stage\s*\{[^}]*position:\s*static/);
+    // Relative, not static: the light's nodes are measured from the stage, and an unpositioned one is skipped, which
+    // once drew the light straight across the text.
+    expect(css).toMatch(/\.landing--still \.scene__stage\s*\{[^}]*position:\s*relative/);
+  });
+
+  it('names a project once when its parts are stacked, not again above its story', () => {
+    expect(css).toMatch(/\.landing--still \.part-title\[data-repeat\]\s*\{[^}]*clip-path/);
+  });
+
+  it('fades text out before the AI disclosure on phones, upright or on their side', () => {
+    expect(css).toMatch(/@media \(max-width: 767px\), \(max-height: 520px\)\s*\{\s*\.landing__veil--bottom/);
   });
 
   it('fades instead of rolling with reduced motion', () => {
@@ -102,6 +112,13 @@ describe('scene styles', () => {
 
   it('reserves a screenshot’s space before it loads', () => {
     expect(css).toMatch(/\.work-note__shot img\s*\{[^}]*width:\s*min\(100%, calc\(38svh \* 1\.6\)\);\s*height:\s*auto/);
+  });
+
+  it('keeps the examples of steps still to come readable by assistive tech and reachable by keyboard', () => {
+    const rule = /\.point-steps__detail\s*\{([^}]*)\}/.exec(css)![1];
+    expect(rule).toMatch(/position:\s*absolute/);
+    expect(rule).toMatch(/opacity:\s*0/);
+    expect(rule).not.toMatch(/display:\s*none|visibility:\s*hidden/);
   });
 
   it('drops the wipe’s mask once a scene is written, so nothing clips it afterwards', () => {

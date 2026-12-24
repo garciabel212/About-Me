@@ -23,6 +23,12 @@ const landing = (sections: unknown[]) =>
   ({ getBoundingClientRect: () => ({ top: 0, left: 0 }), querySelectorAll: () => sections }) as unknown as HTMLElement;
 
 describe('offsetWithin', () => {
+  it('refuses to guess when the ancestor is not on the offset chain (it would count from the top of the page)', () => {
+    const s = scene(0, 0, 34, 0);
+    const entry = s.querySelector('[data-node="true"]') as HTMLElement;
+    expect(() => offsetWithin(entry, {} as HTMLElement)).toThrow(/not positioned/);
+  });
+
   it('sums layout offsets up to the ancestor and ignores a sway transform on the way', () => {
     const s = scene(0, 0, 34, 0);
     const stage = s.querySelector('.scene__stage') as HTMLElement;

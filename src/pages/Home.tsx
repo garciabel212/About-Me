@@ -78,6 +78,7 @@ export default function Home() {
 
   // Opening a case study remembers this place, so "Back to Projects" returns here.
   const onClickCapture = (e: React.MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // opens elsewhere: this page stays where it is
     const href = (e.target as HTMLElement).closest('a')?.getAttribute('href') ?? '';
     if (href.startsWith('#/projects/') || href.startsWith('#/lab')) saveHomeReturn(mode);
   };

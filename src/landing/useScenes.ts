@@ -6,7 +6,7 @@ import { offsetWithin } from './measureScenes';
 import { onPageScroll } from './pageScroll';
 import { partsFor, type Breaks } from './parts';
 import { points } from './points';
-import { markStops, partScrollY, sceneFrame, slotStates, stepIn, type Hold } from './scenes';
+import { markStops, pageStop, partScrollY, sceneFrame, slotStates, stepIn, type Hold } from './scenes';
 
 /** Each point section's hold, in page pixels: from its top reaching the viewport top until its bottom meets its sticky stage's. */
 export function holdsFrom(root: HTMLElement): Hold[] {
@@ -49,6 +49,9 @@ function sceneFrom(section: HTMLElement, breaks: Breaks): Scene {
 }
 
 const GLIDE = 'step-glide';
+/** Where keys mean something else: Space presses a button, and every key belongs to a field being filled in. */
+const FIELDS = 'input, textarea, select, [contenteditable]';
+const PRESSED = `button, summary, ${FIELDS}`;
 
 /**
  * Light one row of the list. Its examples open and the last row's close, so the list re-flows at once; each row
@@ -183,6 +186,17 @@ export function useScenes(
       if (text.classList.contains('scene__text') && e.propertyName.includes('mask')) text.closest('[data-point]')?.setAttribute('data-written', '');
     };
 
+    /** Where a key is taking the page, until it is there. */
+    let heading = -1;
+    const go = (y: number, immediate: boolean) => {
+      heading = y;
+      const onComplete = () => {
+        heading = -1;
+      };
+      if (lenis) lenis.scrollTo(y, { immediate, force: true, onComplete });
+      else window.scrollTo({ top: y, behavior: 'instant' });
+    };
+
     // Keyboard users: focusing a link in a part (or a step of the list) that is not showing scrolls it in, and so does
     // focusing one in a scene the light has not reached yet. A mouse press focuses too, but only what already shows.
     const onFocus = (e: FocusEvent) => {
@@ -194,9 +208,23 @@ export function useScenes(
       const row = Math.max(0, scenes[i].rows.findIndex((r) => r.contains(target)));
       const k = scenes[i].slots.indexOf(Number(part.dataset.slot)) + row;
       if (k === shown[i] && (i === held || !target?.matches(':focus-visible'))) return;
-      const y = partScrollY(holds[i], k);
-      if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
-      else window.scrollTo(0, y);
+      go(partScrollY(holds[i], k), true);
+    };
+
+    // Space and Page Down show the next part, and back. The browser moves by most of a screen, which is more than a part
+    // lasts, so some parts would never come to rest. The wheel, touch and the arrow keys are left alone.
+    const onKey = (e: KeyboardEvent) => {
+      const space = e.key === ' ';
+      const dir = e.key === 'PageDown' || (space && !e.shiftKey) ? 1 : e.key === 'PageUp' || space ? -1 : 0;
+      if (!dir || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as Element).closest(space ? PRESSED : FIELDS)) return;
+      const y = pageStop(window.scrollY, dir, holds, shown);
+      if (y === null) return;
+      e.preventDefault();
+      // Already on the way: a second press must not start the flight over, and a key held down waits for each part to
+      // arrive, or it would run through the whole page.
+      if (lenis?.isScrolling === 'smooth' && (e.repeat || y === heading)) return;
+      go(y, reduced);
     };
 
     /** The landing itself has a new shape: show it as it is now, with nothing on its way there. */
@@ -214,12 +242,14 @@ export function useScenes(
     scenes.forEach((s) => ro.observe(s.body));
     document.fonts?.ready.then(() => live && measure(), () => {});
     el.addEventListener('focusin', onFocus);
+    window.addEventListener('keydown', onKey);
     el.addEventListener('transitionend', onWritten);
     return () => {
       live = false;
       stopScroll();
       ro.disconnect();
       el.removeEventListener('focusin', onFocus);
+      window.removeEventListener('keydown', onKey);
       el.removeEventListener('transitionend', onWritten);
       scenes.forEach((s) => s.section.removeAttribute('data-held'));
       camera.setPush(1);

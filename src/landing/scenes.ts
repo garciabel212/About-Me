@@ -34,6 +34,20 @@ export function partScrollY(hold: Hold, index: number): number {
   return hold.start + (index === 0 ? 0 : (index + 0.15) * stepOf(hold));
 }
 
+/**
+ * Where Page Down (1) or Page Up (-1) goes from `scrollY`: the next part to read in that direction, on into the next
+ * scene. null past either end, where the browser's own paging takes over. `shown` is the part each scene shows now.
+ */
+export function pageStop(scrollY: number, dir: 1 | -1, holds: Hold[], shown: number[]): number | null {
+  const stops = holds.flatMap((h, i) => Array.from({ length: h.parts }, (_, k) => ({ i, y: partScrollY(h, k) })));
+  // The scene holding here, or else the next one down the page.
+  const near = holds.findIndex((h) => scrollY <= h.end + 1);
+  const first = near < 0 ? stops.length : stops.findIndex((s) => s.i === near);
+  const holding = near >= 0 && scrollY >= holds[near].start - 1;
+  if (holding) return stops[first + partAt(scrollY, holds[near], shown[near] ?? -1) + dir]?.y ?? null;
+  return stops[dir > 0 ? first : first - 1]?.y ?? null;
+}
+
 /** One state per distinct slot, in order: slots already read are 'after', the active one 'active', the rest 'before'. */
 export function slotStates(slots: number[], active: number): PartState[] {
   const current = slots[active] ?? 0;

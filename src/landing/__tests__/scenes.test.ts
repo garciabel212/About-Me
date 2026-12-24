@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { flightTarget, PROBE } from '@/flight/flightTarget';
-import { gapProgress, holdSpan, markStops, partAt, partScrollY, pushFor, sceneFrame, slotStates, stepIn, type Hold } from '../scenes';
+import { gapProgress, holdSpan, markStops, pageStop, partAt, partScrollY, pushFor, sceneFrame, slotStates, stepIn, type Hold } from '../scenes';
 
 const hold: Hold = { start: 1000, end: 1000 + 3 * 540, parts: 3 };
 
@@ -116,5 +116,41 @@ describe('markStops', () => {
 
   it('sets a mark beside its own line of text when it has one (Expertise’s steps)', () => {
     expect(markStops(6, 600, [130, 180, 230, 280, 330])).toEqual([130, 180, 230, 280, 330, 600]);
+  });
+});
+
+describe('pageStop', () => {
+  const a: Hold = { start: 1000, end: 2620, parts: 3 };
+  const b: Hold = { start: 3620, end: 4700, parts: 2 };
+  const from = (y: number, dir: 1 | -1, shown = [-1, -1]) => pageStop(y, dir, [a, b], shown);
+
+  it('goes one part at a time, both ways, so no part is ever skipped', () => {
+    expect(from(1000, 1)).toBe(partScrollY(a, 1));
+    expect(from(partScrollY(a, 1), 1)).toBe(partScrollY(a, 2));
+    expect(from(partScrollY(a, 2), -1)).toBe(partScrollY(a, 1));
+    expect(from(partScrollY(a, 1), -1)).toBe(partScrollY(a, 0));
+  });
+
+  it('counts from the part on the screen, which lags the position a little around a threshold', () => {
+    expect(from(1550, 1)).toBe(partScrollY(a, 2));
+    expect(from(1550, 1, [0, -1])).toBe(partScrollY(a, 1));
+  });
+
+  it('flies from the last part of a scene to the first of the next, and back', () => {
+    expect(from(partScrollY(a, 2), 1)).toBe(partScrollY(b, 0));
+    expect(from(partScrollY(b, 0), -1)).toBe(partScrollY(a, 2));
+  });
+
+  it('between two scenes, goes to the one ahead or back to the one behind', () => {
+    expect(from(3000, 1)).toBe(partScrollY(b, 0));
+    expect(from(3000, -1)).toBe(partScrollY(a, 2));
+  });
+
+  it('leaves the rest of the page to the browser', () => {
+    expect(from(partScrollY(b, 1), 1)).toBeNull();
+    expect(from(1000, -1)).toBeNull();
+    expect(from(6000, 1)).toBeNull();
+    expect(from(6000, -1)).toBe(partScrollY(b, 1));
+    expect(pageStop(0, 1, [], [])).toBeNull();
   });
 });

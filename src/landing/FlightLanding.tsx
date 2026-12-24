@@ -27,7 +27,7 @@ export default function FlightLanding({ motion }: { motion: boolean }) {
   const moving = motion && holds;
   const split = moving ? breaks : UNSPLIT;
   const keepPlace = useKeepPlace(root, moving, split);
-  useCameraSway(root, moving);
+  useCameraSway(root, moving && !reduced);
   useScenes(root, { motion: moving, reduced, breaks: split, keepPlace });
   // Rendered, not set later: scene text is hidden for the light to write from the very first paint (no flash).
   const arrive = moving ? (reduced ? 'fade' : 'on') : undefined;

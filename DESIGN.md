@@ -215,7 +215,11 @@ The stage is a 12-column grid (24px column gap) inside the shared gutter (clamp(
 
 **Text stays in the open part of its shot.** A block is at most 560px wide and never wider than the open 43% of the frame on its side. On windows squarer than the film, the film slides sideways at each stop until the landmark starts 20px past the text (`framing.ts`), and pans to the next stop's framing in flight.
 
-**Parts fit by measurement.** Each part declares the blocks it can be split at. The landing renders every part whole, measures the room this window gives it, and splits only what does not fit, into the fewest, most even pages (`fit.ts`, `useFit.ts`). When a single block cannot fit (a phone on its side, 200% zoom), scenes do not hold and everything scrolls. Test in browser windows, not screen sizes: a 1920x1080 laptop at 125% gives a page 1536x730.
+**Parts fit by measurement.** Each part declares the blocks it can be split at. The landing renders every part whole, measures the room this window gives it, and splits only what does not fit, into the fewest, most even pages (`fit.ts`, `useFit.ts`). When a single block cannot fit (a phone on its side, 200% zoom), scenes do not hold and everything scrolls. Text can also grow in a window that does not (spacing the reader sets, a translated page, a font that loads late): it is split again then, and if that keeps happening, scenes stop holding. Test in browser windows, not screen sizes: a 1920x1080 laptop at 125% gives a page 1536x730.
+
+**The reader keeps their place.** Splitting changes how long the page is, so the landing remembers what is being read (which part, and how far into it), never how far the page is scrolled. Turning a phone, resizing, pausing the motion, or a font that loads late puts them back on it before the browser paints (`place.ts`, `useKeepPlace.ts`).
+
+**Every part can be reached without the wheel.** Space and Page Down show the next part, Shift+Space and Page Up the one before: a normal page jump is longer than a part, so it would skip some. Tab brings in the part its link is in, and so does a find-in-page match when the find bar closes. The wheel, touch and arrow keys scroll freely, and nothing snaps.
 
 Tablets (to 1023px) drop the center: center joins the left (1 to 9), left placements widen to 1 to 10, right placements to 4 to 13. Phones (to 767px) go to one column, 52px from the left so the light runs down that margin; fact and tool grids go single column.
 
@@ -273,7 +277,9 @@ Up to the block's width and 38% of the window's height, 10px radius, hairline ed
 - **Between steps:** the list glides to its new positions (500ms, ease-arrive: cubic-bezier(0.16, 1, 0.3, 1)) and the examples fade in behind it.
 - **Push-in:** the camera scales from 1 to 1.05 across a hold and back out in flight.
 
-Parts change when a threshold is crossed, never by dragging, so nothing stalls halfway; scrolling back reverses them. Reduced motion turns the site's motion off. If a visitor turns it back on, scenes and parts swap with a 200ms fade and nothing moves.
+Parts change when a threshold is crossed, never by dragging, so nothing stalls halfway; scrolling back reverses them. Only the reader's scrolling animates: when the layout itself changes, everything is in its new place at once (`finishMoves.ts`).
+
+Reduced motion turns the site's motion off. If a visitor turns it back on, the film plays as they scroll, scenes and parts swap with a 200ms fade, and the camera neither sways nor pushes in.
 
 ## Do's and Don'ts
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gapNodes, measureScenes, offsetWithin, type SceneBox } from '../measureScenes';
+import { gapNodes, measureScenes, offsetWithin, pointSpan, type SceneBox } from '../measureScenes';
 
 type Fake = { offsetTop: number; offsetLeft: number; offsetWidth?: number; offsetHeight?: number; offsetParent: unknown; style?: { translate: string } };
 
@@ -21,6 +21,22 @@ function scene(top: number, height: number, entryTop: number, exitTop: number) {
 
 const landing = (sections: unknown[]) =>
   ({ getBoundingClientRect: () => ({ top: 0, left: 0 }), querySelectorAll: () => sections }) as unknown as HTMLElement;
+
+describe('pointSpan', () => {
+  // 300px into an 1800px section whose sticky stage is 700px tall: it holds for 1100px.
+  const section = {
+    getBoundingClientRect: () => ({ top: -300, bottom: 1500 }),
+    querySelector: () => ({ offsetHeight: 700 }),
+  } as unknown as Element;
+
+  it('covers the line exactly while the scene holds', () => {
+    expect(pointSpan(section, true, 200)).toEqual({ top: 200 - 300, bottom: 200 + 800 });
+  });
+
+  it('is the section itself when everything is stacked', () => {
+    expect(pointSpan(section, false, 200)).toEqual({ top: -300, bottom: 1500 });
+  });
+});
 
 describe('offsetWithin', () => {
   it('refuses to guess when the ancestor is not on the offset chain (it would count from the top of the page)', () => {

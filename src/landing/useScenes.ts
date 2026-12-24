@@ -113,8 +113,11 @@ function loadShots(section: HTMLElement | undefined): void {
  * attributes and styles when it changes; CSS does the motion. With motion off it only resets the camera:
  * the still layout needs no driving.
  */
-export function useScenes(root: RefObject<HTMLElement | null>, opts: { motion: boolean; reduced: boolean; breaks: Breaks }): void {
-  const { motion, reduced, breaks } = opts;
+export function useScenes(
+  root: RefObject<HTMLElement | null>,
+  opts: { motion: boolean; reduced: boolean; breaks: Breaks; keepPlace: () => void },
+): void {
+  const { motion, reduced, breaks, keepPlace } = opts;
   const lenis = useLenis();
   // Before paint: when the parts split again (a resize), the part being read is in place from the first frame.
   useLayoutEffect(() => {
@@ -161,6 +164,8 @@ export function useScenes(root: RefObject<HTMLElement | null>, opts: { motion: b
     };
 
     const measure = () => {
+      // First, or a page that has just changed length would show, and light, whatever now sits at the old position.
+      keepPlace();
       holds = holdsFrom(el);
       feather = parseFloat(getComputedStyle(el).getPropertyValue('--feather')) || 0;
       prev = prev.map((a, i) => Math.min(a, (holds[i]?.parts ?? 1) - 1));
@@ -191,16 +196,18 @@ export function useScenes(root: RefObject<HTMLElement | null>, opts: { motion: b
       else window.scrollTo(0, y);
     };
 
+    let live = true;
     measure();
     const trigger = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: update, onRefresh: measure });
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     // A step's examples change the text block's height without resizing the landing.
     scenes.forEach((s) => ro.observe(s.body));
-    document.fonts?.ready.then(measure, () => {});
+    document.fonts?.ready.then(() => live && measure(), () => {});
     el.addEventListener('focusin', onFocus);
     el.addEventListener('transitionend', onWritten);
     return () => {
+      live = false;
       trigger.kill();
       ro.disconnect();
       el.removeEventListener('focusin', onFocus);
@@ -208,5 +215,5 @@ export function useScenes(root: RefObject<HTMLElement | null>, opts: { motion: b
       scenes.forEach((s) => s.section.removeAttribute('data-held'));
       camera.setPush(1);
     };
-  }, [root, motion, reduced, breaks, lenis]);
+  }, [root, motion, reduced, breaks, keepPlace, lenis]);
 }

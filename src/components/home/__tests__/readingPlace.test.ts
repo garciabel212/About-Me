@@ -18,6 +18,15 @@ describe('readingPlaceFrom', () => {
     ];
     expect(readingPlaceFrom(300, rects)).toEqual({ id: 'b', ratio: 0 });
   });
+
+  it('stays with the last section past its end, where the footer is', () => {
+    const rects = [
+      { id: 'a', top: -900, bottom: -300 },
+      { id: 'b', top: -300, bottom: 200 },
+    ];
+    expect(readingPlaceFrom(300, rects)).toEqual({ id: 'b', ratio: 1 });
+    expect(readingPlaceFrom(300, [])).toBeNull();
+  });
 });
 
 describe('placeTarget', () => {

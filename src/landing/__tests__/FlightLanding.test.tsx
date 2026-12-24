@@ -43,6 +43,10 @@ describe('FlightLanding', () => {
     expect(await render(false)).not.toContain('data-arrive');
   });
 
+  it('measures the room a scene has from a box the address bar cannot change', async () => {
+    expect(await render(true)).toContain('<div class="landing__room" aria-hidden="true"></div>');
+  });
+
   it('marks still mode when motion is off', async () => {
     expect(await render(false)).toContain('<div class="landing landing--still">');
   });

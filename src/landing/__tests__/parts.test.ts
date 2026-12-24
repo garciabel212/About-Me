@@ -65,4 +65,13 @@ describe('partsFor', () => {
       expect(new Set(ids).size).toBe(ids.length);
     }
   });
+
+  it('names a part after what it shows, so text that is still there after a new split keeps its element', () => {
+    const ids = (id: string, breaks?: Breaks) => partsFor(byId(id), breaks).map((p) => p.id);
+    expect(ids('brickell')).toEqual(['brickell:0.0', 'brickell:1.0', 'brickell:2.0']);
+    expect(ids('brickell', { 'brickell:1': [0, 3] })).toEqual(['brickell:0.0', 'brickell:1.0', 'brickell:1.3', 'brickell:2.0']);
+    const steps = ['downtown:0.0', 'downtown:0.1', 'downtown:0.2', 'downtown:0.3', 'downtown:0.4', 'downtown:1.0'];
+    expect(ids('downtown')).toEqual(steps);
+    expect(ids('downtown', { 'downtown:0': [0, 1, 2, 3, 4] })).toEqual(steps);
+  });
 });

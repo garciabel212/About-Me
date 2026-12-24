@@ -61,6 +61,10 @@ describe('scene styles', () => {
     expect(css).toMatch(/\.landing--still \.scene__stage\s*\{[^}]*position:\s*relative/);
   });
 
+  it('sizes that box in small-viewport units, like the stage', () => {
+    expect(css).toMatch(/\.landing__room\s*\{[^}]*height:\s*100svh/);
+  });
+
   it('names a project once when its parts are stacked, not again above its story', () => {
     expect(css).toMatch(/\.landing--still \.part-title\[data-repeat\]\s*\{[^}]*clip-path/);
   });

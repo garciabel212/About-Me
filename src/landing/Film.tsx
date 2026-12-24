@@ -10,8 +10,7 @@ import { POSTER_FRAME } from '@/flight/poster';
 import { frameUrl, matteUrl, pairFront, srcSize } from './filmAssets';
 import { alongFlight, focalDx, TEXT_ZONES } from './framing';
 import { drawFront } from './front';
-import { offsetWithin } from './measureScenes';
-import { holdSpan } from './scenes';
+import { offsetWithin, pointSpan } from './measureScenes';
 
 const base = import.meta.env.BASE_URL;
 const STOP_FRAMES = flight.stops.map((s) => s.frame);
@@ -52,10 +51,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 function pointSpans(ids: string[], held: boolean): (Span | null)[] {
   return ids.map((id) => {
     const section = document.querySelector(`[data-point="${id}"]`);
-    if (!section) return null;
-    const r = section.getBoundingClientRect();
-    const stage = section.querySelector<HTMLElement>('.scene__stage')?.offsetHeight ?? window.innerHeight;
-    return held ? holdSpan(r, stage, window.innerHeight * PROBE) : { top: r.top, bottom: r.bottom };
+    return section && pointSpan(section, held, window.innerHeight * PROBE);
   });
 }
 

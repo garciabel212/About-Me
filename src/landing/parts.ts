@@ -14,7 +14,7 @@ export type PartContent =
 
 /** One screen of a scene: the parts of a point take turns in the stop's open text zone. */
 export interface Part {
-  /** Unique within the page, e.g. "brickell-1". */
+  /** Unique within the page: what it shows, e.g. "brickell:1.0". Text that is still there after a new split keeps its element. */
   id: string;
   /** Which part this is however it is split, e.g. "brickell:1": what its breaks are stored under. */
   key: string;
@@ -33,6 +33,9 @@ export type Breaks = Readonly<Record<string, readonly number[]>>;
 
 /** Every part whole: what is measured first, and what is shown when scenes do not hold. */
 export const UNSPLIT: Breaks = {};
+
+/** Where a part starts: a step is its own number, anything else its first block. */
+export const startOf = (part: Pick<Part, 'content' | 'from'>): number => (part.content.kind === 'step' ? part.content.index : part.from);
 
 type Subject = { content: PartContent; anchors?: string[] } | { steps: number };
 
@@ -68,7 +71,7 @@ export function partsFor(point: Point, breaks: Breaks = UNSPLIT): Part[] {
   subjects(point).forEach((subject, n) => {
     const key = `${point.id}:${n}`;
     const add = (content: PartContent, from = 0, to = Infinity, anchors: string[] = []) =>
-      parts.push({ id: `${point.id}-${parts.length}`, key, anchors, slot, content, from, to });
+      parts.push({ id: `${key}.${startOf({ content, from })}`, key, anchors, slot, content, from, to });
     if ('steps' in subject) {
       const single = key in breaks;
       if (!single) slot += 1;

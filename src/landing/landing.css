@@ -27,6 +27,10 @@
   font-family: var(--f-text);
 }
 
+/* The room every scene has: the page's width by one small viewport. useFit watches it, because it changes when the window
+   does and not when a phone's address bar slides away. */
+.landing__room { position: absolute; top: 0; left: 0; width: 100%; height: 100vh; height: 100svh; visibility: hidden; pointer-events: none; }
+
 /* Points are held scenes: a tall scroll track (one screen, then one part-scroll per part) whose
    full-screen stage sticks while the reader moves through the parts. The film holds the whole time. */
 .point { position: relative; z-index: 3; }

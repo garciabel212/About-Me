@@ -45,6 +45,10 @@ function measureParts(root: HTMLElement): Measured[] {
 
 const WHOLE: Fit = { breaks: UNSPLIT, holds: true };
 
+/** The room every scene has (see landing.css). */
+const roomOf = (root: HTMLElement | null) => root?.querySelector<HTMLElement>('.landing__room') ?? null;
+const sizeOf = (el: HTMLElement | null) => (el ? `${el.offsetWidth}x${el.offsetHeight}` : '');
+
 /**
  * Splits every part that is taller than this screen gives it, by measuring rather than by guessing at sizes: any
  * window, browser zoom, or text size gets the parts it needs and no more. The parts are rendered whole, measured, and
@@ -55,10 +59,13 @@ export function useFit(root: RefObject<HTMLElement | null>, enabled: boolean): F
   // null: not measured yet, or needing it again; the parts are rendered whole.
   const [fit, setFit] = useState<Fit | null>(null);
   const last = useRef<Fit | null>(null);
+  /** The room when the parts were last measured. */
+  const room = useRef('');
 
   useLayoutEffect(() => {
     const el = root.current;
     if (fit || !enabled || !el) return;
+    room.current = sizeOf(roomOf(el));
     const next = fitParts(measureParts(el));
     // The same answer keeps its identity, so nothing downstream starts over for it.
     if (JSON.stringify(next) !== JSON.stringify(last.current)) last.current = next;
@@ -66,24 +73,21 @@ export function useFit(root: RefObject<HTMLElement | null>, enabled: boolean): F
   }, [fit, enabled, root]);
 
   useEffect(() => {
-    if (!enabled) return;
-    // The layout viewport: on phones it stays put while the address bar slides away.
-    const size = () => `${document.documentElement.clientWidth}x${document.documentElement.clientHeight}`;
-    let known = size();
+    const el = roomOf(root.current);
+    if (!enabled || !el) return;
     let live = true;
-    const onResize = () => {
-      if (size() === known) return;
-      known = size();
-      setFit(null);
-    };
-    window.addEventListener('resize', onResize);
+    // Also fires once at the start, which catches a window that changed shape while motion was off.
+    const ro = new ResizeObserver(() => {
+      if (sizeOf(el) !== room.current) setFit(null);
+    });
+    ro.observe(el);
     // Measured in a fallback font until the real ones are in.
     document.fonts?.ready.then(() => live && setFit(null), () => {});
     return () => {
       live = false;
-      window.removeEventListener('resize', onResize);
+      ro.disconnect();
     };
-  }, [enabled]);
+  }, [enabled, root]);
 
   return fit ?? WHOLE;
 }

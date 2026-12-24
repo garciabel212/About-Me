@@ -1,4 +1,6 @@
+import type { Span } from '@/flight/flightTarget';
 import type { Node } from './lightCurve';
+import { holdSpan } from './scenes';
 
 /** A scene as the light sees it, in landing coordinates. */
 export interface SceneBox {
@@ -8,6 +10,16 @@ export interface SceneBox {
   entry: Node;
   /** Where the exit node shows when the scene stops holding (the light leaves from here). */
   exit: Node;
+}
+
+/**
+ * Where a point is on screen, as a span around a line `line` px down the window: the span covers the line exactly while
+ * the scene holds, or, with everything stacked, while the section itself crosses it.
+ */
+export function pointSpan(section: Element, held: boolean, line: number): Span {
+  const { top, bottom } = section.getBoundingClientRect();
+  const stage = held ? section.querySelector<HTMLElement>('.scene__stage') : null;
+  return stage ? holdSpan({ top, bottom }, stage.offsetHeight, line) : { top, bottom };
 }
 
 type Offsets = { offsetTop: number; offsetLeft: number; offsetParent: Element | null };

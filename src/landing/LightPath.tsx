@@ -34,13 +34,17 @@ export default function LightPath({ motion }: { motion: boolean }) {
       setHolds(holdsFrom(root));
       setSize(landingSize(root));
     };
+    let live = true;
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(root);
     // A step's examples change a text block's height without resizing the landing.
     root.querySelectorAll('.point__body').forEach((body) => ro.observe(body));
-    document.fonts?.ready.then(measure, () => {});
-    return () => ro.disconnect();
+    document.fonts?.ready.then(() => live && measure(), () => {});
+    return () => {
+      live = false;
+      ro.disconnect();
+    };
   }, [motion]);
 
   useEffect(() => {

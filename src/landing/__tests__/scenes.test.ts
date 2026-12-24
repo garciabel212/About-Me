@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { gapProgress, partAt, partScrollY, pushFor, sceneFrame, slotStates, stepIn, type Hold } from '../scenes';
+import { flightTarget, PROBE } from '@/flight/flightTarget';
+import { gapProgress, holdSpan, markStops, partAt, partScrollY, pushFor, sceneFrame, slotStates, stepIn, type Hold } from '../scenes';
 
 const hold: Hold = { start: 1000, end: 1000 + 3 * 540, parts: 3 };
 
@@ -72,5 +73,48 @@ describe('gapProgress', () => {
     expect(gapProgress(3120, hold, next)).toBeCloseTo(0.5, 5);
     expect(gapProgress(0, hold, next)).toBe(0);
     expect(gapProgress(9999, hold, next)).toBe(1);
+  });
+});
+
+describe('held', () => {
+  it('counts a scene as held within a pixel, so a link that rounds down still arrives', () => {
+    expect(sceneFrame(999.4, [hold], [-1]).held).toBe(0);
+    expect(sceneFrame(990, [hold], [-1]).held).toBe(-1);
+  });
+});
+
+describe('holdSpan', () => {
+  // Two scenes on a 900px screen: River holds 0 to 540, Brickell holds 1800 to 3420.
+  const frame = (y: number) => {
+    const spans = [[0, 1440], [1800, 4320]].map(([top, bottom]) => holdSpan({ top: top - y, bottom: bottom - y }, 900, 900 * PROBE));
+    return flightTarget(spans, 900, [40, 114]).frame;
+  };
+
+  it('holds the film exactly while its scene holds', () => {
+    expect(frame(0)).toBe(40);
+    expect(frame(540)).toBe(40);
+    expect(frame(1800)).toBe(114);
+    expect(frame(3420)).toBe(114);
+  });
+
+  it('keeps the camera flying the whole way to the next scene, in step with the light', () => {
+    expect(frame(640)).toBeGreaterThan(40.5); // one wheel notch after the hold, it is already moving
+    expect(frame(1170)).toBeCloseTo(77, 5); // halfway when the light is halfway
+    expect(frame(1700)).toBeLessThan(113.5); // and still moving one notch before it arrives
+  });
+});
+
+describe('markStops', () => {
+  it('spreads the marks from the entry to the exit, so the light ends where it leaves', () => {
+    expect(markStops(4, 600)).toEqual([0, 200, 400, 600]);
+    expect(markStops(2, 600)).toEqual([0, 600]);
+  });
+
+  it('rests at the exit when a scene has one part', () => {
+    expect(markStops(1, 600)).toEqual([600]);
+  });
+
+  it('sets a mark beside its own line of text when it has one (Expertise’s steps)', () => {
+    expect(markStops(6, 600, [130, 180, 230, 280, 330])).toEqual([130, 180, 230, 280, 330, 600]);
   });
 });

@@ -1,4 +1,6 @@
-// Scroll math for held scenes: which scene holds, which part shows, and how far the camera has pushed in.
+// Scroll math for held scenes: which scene holds, which part shows, how far the camera has pushed in, and where
+// the film and the light are.
+import type { Span } from '@/flight/flightTarget';
 
 /** A held scene in page pixels: held while start <= scrollY <= end. */
 export interface Hold {
@@ -62,10 +64,29 @@ export function pushFor(scrollY: number, holds: Hold[]): number {
   return holds.length ? PUSH_MAX : 1;
 }
 
+/**
+ * A held scene's span for flightTarget: placed around its probe line so that the film holds exactly while the
+ * scene does, then flies the whole way to the next one. The light flies the same stretch, so camera and light
+ * leave together and arrive together. `rect` is the section on screen; `stageHeight` its sticky stage.
+ */
+export function holdSpan(rect: { top: number; bottom: number }, stageHeight: number, probe: number): Span {
+  return { top: probe + rect.top, bottom: probe + rect.bottom - stageHeight };
+}
+
+/**
+ * Where each part's mark sits on a rail `height` px long: spread from the entry to the exit, so the light travels
+ * the rail as the parts go by and is at the exit when it leaves. Parts with their own line of text (`lines`, px
+ * from the rail's top) are marked beside it instead. A scene with one part rests at the exit.
+ */
+export function markStops(parts: number, height: number, lines: readonly number[] = []): number[] {
+  return Array.from({ length: parts }, (_, i) => lines[i] ?? (parts > 1 ? (i / (parts - 1)) * height : height));
+}
+
 /** Everything the controller writes for one scroll position. */
 export function sceneFrame(scrollY: number, holds: Hold[], prev: number[]): { held: number; active: number[]; push: number } {
   return {
-    held: holds.findIndex((h) => scrollY >= h.start && scrollY <= h.end),
+    // A pixel of slack: browsers round scroll positions, and a link that lands a hair short must still arrive.
+    held: holds.findIndex((h) => scrollY >= h.start - 1 && scrollY <= h.end + 1),
     active: holds.map((h, i) => partAt(scrollY, h, prev[i] ?? -1)),
     push: pushFor(scrollY, holds),
   };

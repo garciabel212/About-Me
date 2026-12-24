@@ -18,6 +18,15 @@ function ContactLinks() {
   );
 }
 
+/** A part's heading: what it is about, then (smaller, in the same heading) which side of it this part shows. */
+function PartHeading({ id, title, note }: { id: string; title: string; note: string }) {
+  return (
+    <h3 id={id}>
+      {title}<span className="sr-only">: </span><span className="part-note">{note}</span>
+    </h3>
+  );
+}
+
 function RolePart({ role, half }: { role: Role; half?: 1 | 2 }) {
   const head = half !== 2;
   const body = half !== 1;
@@ -48,11 +57,8 @@ function ResponsibilitiesPart({ role, from, to }: { role: Role; from: number; to
   const id = `resp-${role.id}-${from}`;
   return (
     <article className="role-note" aria-labelledby={id}>
-      <p className="point__meta">{role.organization}</p>
-      <h3 id={id}>
-        Full responsibilities<span className="sr-only">: {role.organization}</span>
-      </h3>
-      <ul className="role-note__contributions">
+      <PartHeading id={id} title="Full responsibilities" note={role.organization} />
+      <ul className="role-note__lines">
         {role.details.slice(from, to).map((d) => <li key={d}>{d}</li>)}
       </ul>
     </article>
@@ -92,10 +98,7 @@ function StoryPart({ item, half }: { item: WorkItem; half?: 1 | 2 }) {
   const id = `${item.id}-story${half === 2 ? '-2' : ''}`;
   return (
     <article className="work-note" aria-labelledby={id}>
-      <p className="point__meta">{item.title}</p>
-      <h3 id={id}>
-        The problem and my part<span className="sr-only">: {item.title}</span>
-      </h3>
+      <PartHeading id={id} title={item.title} note="The problem and my part" />
       {half !== 2 && <p>{item.problem}</p>}
       {half !== 1 && (
         <>
@@ -193,11 +196,14 @@ function Content({ point, content }: { point: Point; content: PartContent }) {
           {content.half !== 2 && b.bio.slice(1).map((p) => <p key={p}>{p}</p>)}
           {content.half !== 1 && (
             <>
-              <ul className="connect__details">{b.details.map((d) => <li key={d}>{d}</li>)}</ul>
-              <ul className="connect__education">
-                {b.education.map((e) => <li key={e.name}><strong>{e.name}</strong> {e.issuer}</li>)}
-                <li><strong>Languages</strong> {b.languages}</li>
-              </ul>
+              <dl className="point-facts">
+                <div className="point-facts__wide">
+                  <dt>Education</dt>
+                  {b.education.map((e) => <dd key={e.name}><strong>{e.name}</strong> {e.issuer}</dd>)}
+                </div>
+                <div><dt>Languages</dt><dd>{b.languages}</dd></div>
+                <div><dt>Location</dt>{b.details.map((d) => <dd key={d}>{d}</dd>)}</div>
+              </dl>
               <ContactLinks />
             </>
           )}

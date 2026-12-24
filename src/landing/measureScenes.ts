@@ -32,10 +32,12 @@ function nodeIn(stage: HTMLElement, node: HTMLElement): { x: number; y: number }
 
 /**
  * Every scene's light nodes. Measured from layout offsets inside the stage rather than from screen rects,
- * because a held stage is sticky: its screen position depends on the scroll, while these do not. With
- * `held` false (motion off) the stage sits in normal flow, so the exit is simply where the text ends.
+ * because a held stage is sticky: its screen position depends on the scroll, while these do not. A scene stops
+ * holding when its bottom meets the stage's, so the stage's own height sets that, not the window's (on phones the
+ * two differ once the address bar hides). With `held` false (motion off) the stage sits in normal flow, so the
+ * exit is simply where the text ends.
  */
-export function measureScenes(root: HTMLElement, vh: number, held: boolean): SceneBox[] {
+export function measureScenes(root: HTMLElement, held: boolean): SceneBox[] {
   const r = root.getBoundingClientRect();
   return [...root.querySelectorAll<HTMLElement>('[data-point]')].flatMap((s) => {
     const stage = s.querySelector<HTMLElement>('.scene__stage');
@@ -52,12 +54,22 @@ export function measureScenes(root: HTMLElement, vh: number, held: boolean): Sce
       top,
       height,
       entry: { x: left + e.x, y: top + e.y },
-      exit: { x: left + x.x, y: top + (held ? Math.max(0, height - vh) : 0) + x.y, exit: true },
+      exit: { x: left + x.x, y: top + (held ? Math.max(0, height - stage.offsetHeight) : 0) + x.y, exit: true },
     }];
   });
 }
 
-/** The light's flights: from each scene's exit to the next scene's entry. */
-export function gapNodes(boxes: SceneBox[]): [Node, Node][] {
-  return boxes.slice(1).map((b, i) => [boxes[i].exit, b.entry]);
+/**
+ * The light's flights: from each scene's exit to the next scene's entry. Opposite sides sweep across the film on
+ * their own; two scenes on the same side (Beach to Sunset, and every flight on a phone) would be a straight drop,
+ * so those bow out toward the middle of the screen (`width`) and back.
+ */
+export function gapNodes(boxes: SceneBox[], width = 0): Node[][] {
+  return boxes.slice(1).map((next, i) => {
+    const from = boxes[i].exit;
+    const to = next.entry;
+    if (Math.abs(to.x - from.x) >= width * 0.2) return [from, to];
+    const x = (from.x + to.x) / 2;
+    return [from, { x: x + (x < width / 2 ? 1 : -1) * width * 0.2, y: (from.y + to.y) / 2 }, to];
+  });
 }

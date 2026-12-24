@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import PartView from './PartView';
 import { partsFor } from './parts';
 import type { Point } from './points';
+import { markStops } from './scenes';
 
 /** Where a part's deep link sits in the scene's scroll track: matches partScrollY in scenes.ts. */
 function anchorTop(index: number): string {
@@ -11,8 +12,9 @@ function anchorTop(index: number): string {
 /**
  * One point of the landing as a held scene: a tall scroll track with a full-screen stage that
  * sticks while the reader moves through the point's parts. The parts take turns in the stop's
- * open text zone (the controller rolls them); a rail of marks beside the text shows how many
- * remain. Anchors keep the old deep links working and land role links on their own part.
+ * open text zone (the controller rolls them). The light runs down the rail beside the text, one
+ * mark per part, so it is always where the reading is and leaves for the next stop from the end.
+ * Anchors keep the old deep links working and land role links on their own part.
  */
 export default function PointSection({ point, compact }: { point: Point; compact: boolean }) {
   const parts = partsFor(point, compact);
@@ -20,11 +22,13 @@ export default function PointSection({ point, compact }: { point: Point; compact
   const b = point.body;
   // One rolled block per slot: Expertise's five steps share the first.
   const slots = parts.filter((p, i) => i === 0 || p.slot !== parts[i - 1].slot);
+  const marks = markStops(parts.length, 100);
   return (
     <section
       className={`point point--${point.placement} scene`}
       data-point={point.id}
       data-parts={parts.length}
+      data-list={slots.length < parts.length ? '' : undefined}
       style={{ '--parts': parts.length } as CSSProperties}
       tabIndex={-1}
       aria-labelledby={titleId}
@@ -56,11 +60,14 @@ export default function PointSection({ point, compact }: { point: Point; compact
             </div>
           </div>
           <span className="scene__rail" aria-hidden="true">
+            <i className="scene__track" />
+            <i className="scene__lit" />
             {parts.map((p, i) => (
-              <i key={p.id} className="scene__mark" data-on={i === 0 ? '' : undefined} />
+              <i key={p.id} className="scene__mark" data-on={i === 0 ? '' : undefined} style={{ top: `${marks[i].toFixed(2)}%` }} />
             ))}
+            <i className="scene__head" />
+            <i className="scene__pulse" />
           </span>
-          <span className="scene__head" aria-hidden="true" />
           <span className="point__node point__node--exit" data-node="exit" aria-hidden="true" />
         </div>
       </div>

@@ -5,7 +5,8 @@ type Fake = { offsetTop: number; offsetLeft: number; offsetWidth?: number; offse
 
 /** One scene: section at landing `top`, its stage, a text block (swayed), and entry/exit nodes inside it. */
 function scene(top: number, height: number, entryTop: number, exitTop: number) {
-  const stage = { offsetTop: 0, offsetLeft: 0, offsetParent: null };
+  // The stage is one small-viewport tall (100svh): on phones that is not window.innerHeight once the address bar hides.
+  const stage = { offsetTop: 0, offsetLeft: 0, offsetParent: null, offsetHeight: 900 };
   // The camera sway translates the text block; offsets ignore transforms, so the nodes must not move.
   const body: Fake = { offsetTop: 80, offsetLeft: 56, offsetParent: stage, style: { translate: '7px 5px' } };
   const entry: Fake = { offsetTop: entryTop, offsetLeft: -22, offsetWidth: 12, offsetHeight: 12, offsetParent: body };
@@ -32,20 +33,20 @@ describe('offsetWithin', () => {
 
 describe('measureScenes', () => {
   it('places the entry where it shows when the hold starts and the exit where it shows when the hold ends', () => {
-    const [box] = measureScenes(landing([scene(1000, 3000, 34, 614)]), 900, true);
+    const [box] = measureScenes(landing([scene(1000, 3000, 34, 614)]), true);
     expect(box.entry).toEqual({ x: 40, y: 1120 });
     expect(box.exit).toEqual({ x: 40, y: 1000 + 2100 + 700, exit: true });
     expect(box).toMatchObject({ top: 1000, height: 3000 });
   });
 
   it('with motion off (no hold) puts both nodes where the text sits', () => {
-    const [box] = measureScenes(landing([scene(1000, 3000, 34, 614)]), 900, false);
+    const [box] = measureScenes(landing([scene(1000, 3000, 34, 614)]), false);
     expect(box.exit.y).toBe(1700);
   });
 
   it('measures relative to the landing, not the page', () => {
     const root = { getBoundingClientRect: () => ({ top: -500, left: 0 }), querySelectorAll: () => [scene(500, 1900, 34, 614)] } as unknown as HTMLElement;
-    expect(measureScenes(root, 900, true)[0].entry.y).toBe(1120);
+    expect(measureScenes(root, true)[0].entry.y).toBe(1120);
   });
 });
 
@@ -57,5 +58,17 @@ describe('gapNodes', () => {
     expect(gaps).toHaveLength(5);
     expect(gaps[0]).toEqual([boxes[0].exit, boxes[1].entry]);
     expect(gaps[4]).toEqual([boxes[4].exit, boxes[5].entry]);
+  });
+
+  it('bows out into the film when two scenes sit on the same side, instead of dropping in a straight line', () => {
+    const at = (x: number, y: number): SceneBox => ({ top: y, height: 900, entry: { x, y }, exit: { x, y: y + 700, exit: true } });
+    const [left] = gapNodes([at(39, 0), at(39, 1200)], 1440);
+    expect(left).toHaveLength(3);
+    expect(left[1].x).toBeGreaterThan(39 + 1440 * 0.15); // toward the middle of the screen
+    expect(left[1].y).toBe(950); // halfway down
+    const [right] = gapNodes([at(1401, 0), at(1401, 1200)], 1440);
+    expect(right[1].x).toBeLessThan(1401 - 1440 * 0.15);
+    // Scenes on opposite sides already sweep across the film.
+    expect(gapNodes([at(1401, 0), at(39, 1200)], 1440)[0]).toHaveLength(2);
   });
 });

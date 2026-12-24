@@ -22,7 +22,7 @@ export default function LightPath({ motion }: { motion: boolean }) {
   const [boxes, setBoxes] = useState<SceneBox[]>([]);
   const [holds, setHolds] = useState<Hold[]>([]);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const gaps = useMemo(() => gapNodes(boxes), [boxes]);
+  const gaps = useMemo(() => gapNodes(boxes, size.w), [boxes, size.w]);
   const samples = useMemo(() => gaps.map((g) => samplePath(g)), [gaps]);
 
   // Measure the scenes now and whenever the landing changes size (fonts, images, part splits, resize).
@@ -30,8 +30,8 @@ export default function LightPath({ motion }: { motion: boolean }) {
     const root = svg.current?.parentElement;
     if (!root) return;
     const measure = () => {
-      setBoxes(measureScenes(root, window.innerHeight, motion));
-      setHolds(holdsFrom(root, window.innerHeight));
+      setBoxes(measureScenes(root, motion));
+      setHolds(holdsFrom(root));
       setSize(landingSize(root));
     };
     measure();
@@ -96,8 +96,9 @@ export default function LightPath({ motion }: { motion: boolean }) {
           })}
           {motion && (
             <g className="light-path__head" data-hidden="" transform={`translate(${gaps[0][0].x} ${gaps[0][0].y})`}>
-              <circle className="light-path__head-bloom" r={22} />
-              <circle className="light-path__head-core" r={3.5} />
+              {/* The same star the rails rest on (.scene__head), so it is one light the whole way down. */}
+              <circle className="light-path__head-bloom" r={24} />
+              <circle className="light-path__head-core" r={5} />
             </g>
           )}
         </>

@@ -17,7 +17,7 @@ describe('PointSection', () => {
   it('renders every point as a focusable, labelled scene with its anchors and one entry and exit node', () => {
     points.forEach((p, i) => {
       const out = all[i];
-      expect(out).toMatch(new RegExp(`<section class="point point--${p.placement} scene" data-point="${p.id}" data-parts="\\d+" style="--parts:\\d+" tabindex="-1" aria-labelledby="point-${p.id}-title">`));
+      expect(out).toMatch(new RegExp(`<section class="point point--${p.placement} scene" data-point="${p.id}" data-parts="\\d+"(?: data-list="")? style="--parts:\\d+" tabindex="-1" aria-labelledby="point-${p.id}-title">`));
       for (const a of p.anchors) expect(out).toContain(`<span class="point__anchor" id="${a}"></span>`);
       expect(out.match(/data-node="true"/g)).toHaveLength(1);
       expect(out.match(/data-node="exit"/g)).toHaveLength(1);
@@ -108,6 +108,49 @@ describe('PointSection', () => {
     expect(out.match(/<li class="point-steps__step" data-on="">/g)).toHaveLength(1);
     for (const s of method) for (const p of [...s.work, ...s.projects]) expect(out).toContain(p.text);
     expect(out.match(/class="tools__group"/g)).toHaveLength(4);
+  });
+
+  it('gives each scene a rail the light travels down, one mark per part, from the entry to the exit', () => {
+    const rail = (html: string) => /<span class="scene__rail" aria-hidden="true">([\s\S]*?)<\/span>/.exec(html)![1];
+    const tops = (html: string) => [...rail(html).matchAll(/class="scene__mark"[^>]*?style="top:([\d.]+)%/g)].map((m) => Number(m[1]));
+    for (const piece of ['scene__track', 'scene__lit', 'scene__head', 'scene__pulse']) expect(rail(render('bay'))).toContain(`class="${piece}"`);
+    expect(tops(render('bay'))).toEqual([0, 33.33, 66.67, 100]);
+    expect(tops(render('sunset'))).toEqual([0, 100]);
+    expect(tops(render('river'))).toEqual([100]); // one part: the light waits at the exit
+  });
+
+  it('flags the scene whose parts light up in a list instead of rolling', () => {
+    expect(render('downtown')).toMatch(/<section [^>]*data-list=""/);
+    expect(renderCompact('downtown')).not.toContain('data-list'); // there each step rolls on its own
+    for (const id of ['river', 'brickell', 'bay', 'beach', 'sunset']) expect(render(id)).not.toContain('data-list');
+  });
+
+  it('starts every part with its heading, never with a small line above it', () => {
+    for (const compact of [false, true]) {
+      for (const p of points) {
+        const out = html(<PointSection point={p} compact={compact} />);
+        expect(out, p.id).not.toMatch(/class="(?:point__meta|part-note)"[^>]*>(?:(?!<\/?(?:p|h3|div)\b).)*<\/(?:p|span)>\s*<h3/);
+      }
+    }
+  });
+
+  it('names the project first on its story part, so the heading holds still as the part rolls', () => {
+    expect(render('bay')).toContain('Service Map Planner<span class="sr-only">: </span><span class="part-note">The problem and my part</span></h3>');
+    expect(render('brickell')).toContain('Full responsibilities<span class="sr-only">: </span><span class="part-note">Digital Library Systems Group / Image Access</span></h3>');
+  });
+
+  it('marks the long responsibility lines as a list, and leaves the labelled contributions flush', () => {
+    const out = render('brickell');
+    expect(out.match(/<ul class="role-note__lines">/g)).toHaveLength(2);
+    expect(out.match(/<ul class="role-note__contributions">/g)).toHaveLength(2);
+  });
+
+  it('states each fact about me once in the About part', () => {
+    const about = render('sunset').split('data-slot="1"')[1];
+    expect(about.match(/Spanish/g)).toHaveLength(1);
+    expect(about).toContain('English and Spanish, fluent');
+    expect(about).toContain('Florida Atlantic University');
+    expect(about).toContain('<dt>Education</dt>');
   });
 
   it('gives each project a part for the problem and my part', () => {

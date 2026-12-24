@@ -18,15 +18,6 @@ describe('landing class names', () => {
     const shared = [...landing].filter((c) => global.has(c) && c !== 'sr-only');
     expect(shared).toEqual([]);
   });
-
-  it('drifts a label with its headline, never toward it, by less than the gap below the headline', () => {
-    const css = readFileSync('src/landing/landing.css', 'utf8');
-    expect(css).not.toContain('depth-far');
-    expect(css).toMatch(/:is\(\.point__headline, \.point__name, \.point__label\) \{ animation: depth-near/);
-    const drift = Number(/@keyframes depth-near \{ from \{ translate: 0 (\d+)px/.exec(css)?.[1]);
-    const gap = Number(/\.point \.point__headline \{ margin: 0 0 (\d+)px/.exec(css)?.[1]);
-    expect(drift).toBeLessThan(gap);
-  });
 });
 
 describe('scene styles', () => {
@@ -70,5 +61,50 @@ describe('scene styles', () => {
 
   it('fades instead of rolling with reduced motion', () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*scene__part[\s\S]*opacity 200ms/);
+  });
+
+  it('keeps a held scene’s label and headline still (a drift once pushed the label out of its masked box)', () => {
+    expect(css).not.toMatch(/depth-near|animation-timeline/);
+  });
+
+  it('never lets the page slide sideways: the backing’s soft edge is wider than the gutter', () => {
+    // clip, not hidden: hidden would make the landing a scroll container and break the sticky scenes.
+    expect(css).toMatch(/\.landing\s*\{[^}]*overflow-x:\s*clip/);
+  });
+
+  it('puts the dark backing fully behind the text and feathers it only outside', () => {
+    // Wide and eased: a short, strong fade read as the edge of a panel.
+    expect(css).toMatch(/--feather:\s*280px/);
+    expect(css).toMatch(/\.point__body::before\s*\{[^}]*inset:\s*calc\(-1 \* var\(--feather\)\)/);
+  });
+
+  it('brings the backing in with the text, so no dark smudge sits on the empty film', () => {
+    expect(css).toMatch(/\.landing\[data-arrive\] \.scene:not\(\[data-arrived\]\) \.point__body::before\s*\{[^}]*opacity:\s*0/);
+  });
+
+  it('keeps each text block inside the open part of its frame', () => {
+    expect(css).toMatch(/--frame-w:\s*max\(100vw, 181\.82vh\)/);
+    expect(css).toMatch(/--text-max:\s*min\(560px, calc\(0\.43 \* var\(--frame-w\) - var\(--gutter\) - 12px\)\)/);
+    expect(css).toMatch(/\.point__body\s*\{[^}]*max-width:\s*var\(--text-max\)/);
+  });
+
+  it('answers the first scroll: a scene with one part barely holds', () => {
+    expect(css).toMatch(/\.scene\[data-parts="1"\]\s*\{[^}]*height:\s*112svh/);
+  });
+
+  it('gives Email me a blue that reads over the film (the light’s own blue is too dark for text there)', () => {
+    expect(css).toMatch(/\.point \.point__primary\s*\{[^}]*color:\s*var\(--accent-text\)/);
+  });
+
+  it('underlines links, so they are not told apart by shade alone', () => {
+    expect(css).toMatch(/\.point a\s*\{[^}]*text-decoration:\s*underline/);
+  });
+
+  it('reserves a screenshot’s space before it loads', () => {
+    expect(css).toMatch(/\.work-note__shot img\s*\{[^}]*width:\s*min\(100%, calc\(38svh \* 1\.6\)\);\s*height:\s*auto/);
+  });
+
+  it('drops the wipe’s mask once a scene is written, so nothing clips it afterwards', () => {
+    expect(css).toMatch(/\.scene\[data-written\] \.scene__text\s*\{[^}]*mask-image:\s*none/);
   });
 });

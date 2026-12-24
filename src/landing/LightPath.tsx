@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { pathD, pointAt, samplePath } from './lightCurve';
 import { gapNodes, measureScenes, type SceneBox } from './measureScenes';
+import { onPageScroll } from './pageScroll';
 import { gapProgress, type Hold } from './scenes';
 import { holdsFrom } from './useScenes';
 
@@ -48,7 +47,6 @@ export default function LightPath({ motion }: { motion: boolean }) {
   }, [motion]);
 
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
     const el = svg.current;
     if (!el || gaps.length === 0) return;
     const groups = [...el.querySelectorAll<SVGGElement>('.light-path__gap')];
@@ -71,9 +69,8 @@ export default function LightPath({ motion }: { motion: boolean }) {
         head.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
       }
     };
-    const trigger = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: update, onRefresh: update });
     update();
-    return () => trigger.kill();
+    return onPageScroll(update);
   }, [gaps, samples, holds, motion]);
 
   return (

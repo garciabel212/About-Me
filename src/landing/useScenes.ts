@@ -1,10 +1,9 @@
 import { useLayoutEffect, type RefObject } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useLenis } from '@/components/motion/SmoothScroll';
 import { cameraFor } from './camera';
 import { finishMoves } from './finishMoves';
 import { offsetWithin } from './measureScenes';
+import { onPageScroll } from './pageScroll';
 import { partsFor, type Breaks } from './parts';
 import { points } from './points';
 import { markStops, partScrollY, sceneFrame, slotStates, stepIn, type Hold } from './scenes';
@@ -132,7 +131,6 @@ export function useScenes(
       finishMoves(el);
       return;
     }
-    gsap.registerPlugin(ScrollTrigger);
     const scenes = [...el.querySelectorAll<HTMLElement>('[data-point]')].map((s) => sceneFrom(s, breaks));
     let feather = 0;
     let holds: Hold[] = [];
@@ -208,7 +206,7 @@ export function useScenes(
 
     let live = true;
     relayout();
-    const trigger = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: update, onRefresh: measure });
+    const stopScroll = onPageScroll(update, measure);
     // A step's examples change its text block's height without resizing the landing: that glide is the reader's, and stays.
     const ro = new ResizeObserver((entries) => (entries.some((e) => e.target === el) ? relayout() : measure()));
     ro.observe(el);
@@ -218,7 +216,7 @@ export function useScenes(
     el.addEventListener('transitionend', onWritten);
     return () => {
       live = false;
-      trigger.kill();
+      stopScroll();
       ro.disconnect();
       el.removeEventListener('focusin', onFocus);
       el.removeEventListener('transitionend', onWritten);

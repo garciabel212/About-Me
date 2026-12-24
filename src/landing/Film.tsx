@@ -1,6 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { coverDraw, type DrawRect } from '@/flight/crop';
 import { flight } from '@/flight/flightData';
 import { flightTarget, PROBE, type Span } from '@/flight/flightTarget';
@@ -11,6 +9,7 @@ import { frameUrl, matteUrl, pairFront, srcSize } from './filmAssets';
 import { alongFlight, focalDx, TEXT_ZONES } from './framing';
 import { drawFront } from './front';
 import { offsetWithin, pointSpan } from './measureScenes';
+import { onPageScroll } from './pageScroll';
 
 const base = import.meta.env.BASE_URL;
 const STOP_FRAMES = flight.stops.map((s) => s.frame);
@@ -93,7 +92,6 @@ export default function Film({ motion, pointIds }: { motion: boolean; pointIds: 
   }, [set]);
 
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
     const el = root.current!;
     const canvas = el.querySelector('canvas')!;
     const poster = el.querySelector('img')!;
@@ -232,7 +230,7 @@ export default function Film({ motion, pointIds }: { motion: boolean; pointIds: 
       };
       poster.decode().then(begin, begin);
     }
-    const trigger = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: schedule, onRefresh: schedule });
+    const stopScroll = onPageScroll(schedule);
     window.addEventListener('resize', layout);
     // The page changed size (fonts, parts splitting): the text may have moved over the film.
     const ro = new ResizeObserver(() => (reframe() ? repaint() : schedule()));
@@ -241,7 +239,7 @@ export default function Film({ motion, pointIds }: { motion: boolean; pointIds: 
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
-      trigger.kill();
+      stopScroll();
       window.removeEventListener('resize', layout);
       ro.disconnect();
       store?.dispose();

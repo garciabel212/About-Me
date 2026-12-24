@@ -196,7 +196,9 @@ function Steps({ point, only }: { point: Point; only?: number }) {
   if (point.body.kind !== 'expertise') return null;
   const steps = point.body.steps.map((s, i) => ({ s, i })).filter(({ i }) => only === undefined || i === only);
   return (
-    <ol className="point-steps" start={only === undefined ? undefined : only + 1}>
+    // Its own list in each mode: useScenes moves data-on from row to row in the full one, and React would keep a row it
+    // had put out, so the first step stood alone with its examples hidden.
+    <ol key={only === undefined ? 'all' : 'one'} className="point-steps" start={only === undefined ? undefined : only + 1}>
       {steps.map(({ s, i }) => (
         <li key={s.step} className="point-steps__step" data-on={i === (only ?? 0) ? '' : undefined}>
           <h3>{s.step}</h3>

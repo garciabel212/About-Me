@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useLenis } from '@/components/motion/SmoothScroll';
 import { cameraFor } from './camera';
+import { finishMoves } from './finishMoves';
 import { offsetWithin } from './measureScenes';
 import { partsFor, type Breaks } from './parts';
 import { points } from './points';
@@ -126,6 +127,9 @@ export function useScenes(
     const camera = cameraFor(el);
     if (!motion) {
       camera.setPush(1);
+      // Everything shows now, so a wipe this cut short has nothing left to write.
+      el.querySelectorAll('[data-arrived]').forEach((s) => s.setAttribute('data-written', ''));
+      finishMoves(el);
       return;
     }
     gsap.registerPlugin(ScrollTrigger);
@@ -196,12 +200,18 @@ export function useScenes(
       else window.scrollTo(0, y);
     };
 
+    /** The landing itself has a new shape: show it as it is now, with nothing on its way there. */
+    const relayout = () => {
+      measure();
+      finishMoves(el);
+    };
+
     let live = true;
-    measure();
+    relayout();
     const trigger = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: update, onRefresh: measure });
-    const ro = new ResizeObserver(measure);
+    // A step's examples change its text block's height without resizing the landing: that glide is the reader's, and stays.
+    const ro = new ResizeObserver((entries) => (entries.some((e) => e.target === el) ? relayout() : measure()));
     ro.observe(el);
-    // A step's examples change the text block's height without resizing the landing.
     scenes.forEach((s) => ro.observe(s.body));
     document.fonts?.ready.then(() => live && measure(), () => {});
     el.addEventListener('focusin', onFocus);

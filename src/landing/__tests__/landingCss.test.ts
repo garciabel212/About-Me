@@ -65,6 +65,12 @@ describe('scene styles', () => {
     expect(css).toMatch(/\.landing__room\s*\{[^}]*height:\s*100svh/);
   });
 
+  it('runs the backing and the light the whole way down stacked text, whatever a held scene left on them', () => {
+    // useScenes writes the light's length inline, so only !important beats it.
+    expect(css).toMatch(/\.landing--still \.scene__lit\s*\{[^}]*transform:\s*none !important/);
+    expect(css).toMatch(/\.landing--still \.point__body::before\s*\{[^}]*transform:\s*none/);
+  });
+
   it('names a project once when its parts are stacked, not again above its story', () => {
     expect(css).toMatch(/\.landing--still \.part-title\[data-repeat\]\s*\{[^}]*clip-path/);
   });

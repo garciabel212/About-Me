@@ -310,7 +310,9 @@
 .landing--still .point-steps__step { opacity: 1; }
 .landing--still .point-steps__detail { position: static; opacity: 1; pointer-events: auto; }
 .landing--still :is(.scene__head, .scene__mark, .scene__pulse) { display: none; }
-.landing--still .scene__lit { transform: none; }
+/* Both whole, whatever length the held scene last left on them. */
+.landing--still .scene__lit { transform: none !important; }
+.landing--still .point__body::before { transform: none; }
 .landing--still .point--bottom-left .point__body { position: relative; left: auto; right: auto; bottom: auto; }
 .landing--still .scene[data-point="sunset"] .scene__stage { padding-bottom: 34svh; }
 

@@ -197,18 +197,33 @@ export function useScenes(
       else window.scrollTo({ top: y, behavior: 'instant' });
     };
 
+    /** The scene and part `target` is in, and whether that part is the one its scene shows. */
+    const spotOf = (target: Element | null | undefined) => {
+      const part = target?.closest?.<HTMLElement>('.scene__part');
+      const i = part ? scenes.findIndex((s) => s.section.contains(part)) : -1;
+      if (!target || !part || !holds[i]) return null;
+      const row = Math.max(0, scenes[i].rows.findIndex((r) => r.contains(target)));
+      const k = scenes[i].slots.indexOf(Number(part.dataset.slot)) + row;
+      return { i, k, shows: k === shown[i] };
+    };
+
     // Keyboard users: focusing a link in a part (or a step of the list) that is not showing scrolls it in, and so does
     // focusing one in a scene the light has not reached yet. A mouse press focuses too, but only what already shows.
     const onFocus = (e: FocusEvent) => {
-      const target = e.target as Element | null;
-      const part = target?.closest?.<HTMLElement>('.scene__part');
-      if (!part) return;
-      const i = scenes.findIndex((s) => s.section.contains(part));
-      if (i < 0 || !holds[i]) return;
-      const row = Math.max(0, scenes[i].rows.findIndex((r) => r.contains(target)));
-      const k = scenes[i].slots.indexOf(Number(part.dataset.slot)) + row;
-      if (k === shown[i] && (i === held || !target?.matches(':focus-visible'))) return;
-      go(partScrollY(holds[i], k), true);
+      const at = spotOf(e.target as Element);
+      if (!at || (at.shows && (at.i === held || !(e.target as Element).matches(':focus-visible')))) return;
+      go(partScrollY(holds[at.i], at.k), true);
+    };
+
+    // Find in page: the browser cannot scroll to a match in a part that is not showing, but it selects the match when its
+    // find bar closes, so that brings the part in. Text selected by hand is always text that shows.
+    const onSelect = () => {
+      const selection = document.getSelection();
+      if (!selection || selection.isCollapsed) return;
+      const node = selection.anchorNode;
+      const at = spotOf(node instanceof Element ? node : node?.parentElement);
+      if (!at || (at.shows && scenes[at.i].section.hasAttribute('data-arrived'))) return;
+      go(partScrollY(holds[at.i], at.k), true);
     };
 
     // Space and Page Down show the next part, and back. The browser moves by most of a screen, which is more than a part
@@ -243,6 +258,7 @@ export function useScenes(
     document.fonts?.ready.then(() => live && measure(), () => {});
     el.addEventListener('focusin', onFocus);
     window.addEventListener('keydown', onKey);
+    document.addEventListener('selectionchange', onSelect);
     el.addEventListener('transitionend', onWritten);
     return () => {
       live = false;
@@ -250,6 +266,7 @@ export function useScenes(
       ro.disconnect();
       el.removeEventListener('focusin', onFocus);
       window.removeEventListener('keydown', onKey);
+      document.removeEventListener('selectionchange', onSelect);
       el.removeEventListener('transitionend', onWritten);
       scenes.forEach((s) => s.section.removeAttribute('data-held'));
       camera.setPush(1);

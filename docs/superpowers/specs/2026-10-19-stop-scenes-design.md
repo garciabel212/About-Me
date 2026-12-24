@@ -1,6 +1,6 @@
 # Stop scenes: detailed points that fit the film
 
-Date: 2026-10-19. Owner: Jose Garcia. Status: for the owner's approval.
+Date: 2026-10-19. Owner: Jose Garcia. Status: approved 2026-10-19; built 2026-12-24.
 
 This changes how the information is laid out on the Cinematic landing (`src/landing/`). The film, the light path and the six stops stay. The Read page is a separate, later project.
 
@@ -169,6 +169,19 @@ Every part, plus its scene's label and headline, fits inside the space between t
   - deep links land on the right part;
   - nothing scrolls past the footer.
 - **Performance:** no long tasks during a roll on a mid-range laptop. The roll and wipe stay on the compositor apart from the mask edge.
+
+## As built (2026-12-24)
+
+What changed from the design above while building it, and why. `DESIGN.md` describes the result.
+
+- **The film flies the whole way between scenes.** The design kept the film still while a section covered the middle of the screen. Scrolled one wheel notch at a time, that froze it for 8 notches on the first screen and for 8 of the 12 between stops, against goal 4. It now flies from the end of one hold to the start of the next, in step with the light. `flightTarget` is unchanged; only the spans it reads differ (`holdSpan`). A scene with one part holds for 12svh, so the first scroll moves the camera.
+- **Fitting is measured.** The five sizes in the fit rule are screens. In real browser windows, parts were cut off (166px of DLSG at 1536x730). Each part now declares the blocks it can be split at, and the landing splits only what does not fit the window it is in. When a single block cannot fit, scenes do not hold and everything scrolls. Part counts therefore vary: 21 at 1440x900, 26 at 1536x730, 29 on an iPhone.
+- **The film is framed around the text.** On windows squarer than the film it slides sideways at each stop, so the landmark starts beside the text (goal 1).
+- **The light travels the rail.** The marks run from the top of the rail to the bottom, and the light rests on the part being read, so it is already at the exit when it leaves. On arrival it stays at the top while a pulse runs down and writes the text.
+- **The rail is on the text's outer side** (toward the screen edge), away from the landmark. At Downtown it is on the left.
+- **The headline and label no longer drift.** They stay put, as the design says; the older drift pushed the label out of view. The push-in and the camera sway carry the depth.
+- **Story parts lead with the project's name,** with "The problem and my part" under it, and a project's text comes before its screenshot.
+- **Readability is measured too.** Every line passes WCAG AA against the film behind it. Email me on the first screen was 2.3:1 at worst.
 
 ## Decisions log
 

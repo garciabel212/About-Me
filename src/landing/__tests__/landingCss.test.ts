@@ -102,6 +102,10 @@ describe('scene styles', () => {
     expect(css).toMatch(/\.landing\[data-arrive\] \.scene:not\(\[data-arrived\]\) \.point__body::before\s*\{[^}]*opacity:\s*0/);
   });
 
+  it('takes no clicks for links the light has not written yet: they would fire from what looks like empty film', () => {
+    expect(css).toMatch(/\.landing\[data-arrive\] \.scene:not\(\[data-arrived\]\) \.scene__text a\s*\{[^}]*pointer-events:\s*none/);
+  });
+
   it('keeps each text block inside the open part of its frame', () => {
     expect(css).toMatch(/--frame-w:\s*max\(100vw, 181\.82vh\)/);
     expect(css).toMatch(/--text-max:\s*min\(560px, calc\(0\.43 \* var\(--frame-w\) - var\(--gutter\) - 12px\)\)/);

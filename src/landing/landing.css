@@ -265,6 +265,8 @@
 .landing[data-arrive="on"] .scene[data-written] .scene__text { -webkit-mask-image: none; mask-image: none; transition: none; }
 /* The backing arrives with the text: before that, the film is empty and stays clean. */
 .landing[data-arrive] .scene:not([data-arrived]) .point__body::before { opacity: 0; }
+/* Nor is there anything to press yet, on what looks like open film. */
+.landing[data-arrive] .scene:not([data-arrived]) .scene__text a { pointer-events: none; }
 .landing[data-arrive="on"] .scene:not([data-arrived]) .scene__track { transform: scaleY(0); }
 .landing[data-arrive="on"] .scene:not([data-arrived]) .scene__mark { opacity: 0; }
 .landing[data-arrive="on"] .scene:not([data-arrived]) .scene__lit { transform: scaleY(0) !important; }

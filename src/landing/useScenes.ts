@@ -183,7 +183,8 @@ export function useScenes(
       if (text.classList.contains('scene__text') && e.propertyName.includes('mask')) text.closest('[data-point]')?.setAttribute('data-written', '');
     };
 
-    // Keyboard users: focusing a link in a part (or a step of the list) that is not showing scrolls it in.
+    // Keyboard users: focusing a link in a part (or a step of the list) that is not showing scrolls it in, and so does
+    // focusing one in a scene the light has not reached yet. A mouse press focuses too, but only what already shows.
     const onFocus = (e: FocusEvent) => {
       const target = e.target as Element | null;
       const part = target?.closest?.<HTMLElement>('.scene__part');
@@ -192,7 +193,7 @@ export function useScenes(
       if (i < 0 || !holds[i]) return;
       const row = Math.max(0, scenes[i].rows.findIndex((r) => r.contains(target)));
       const k = scenes[i].slots.indexOf(Number(part.dataset.slot)) + row;
-      if (k === shown[i]) return;
+      if (k === shown[i] && (i === held || !target?.matches(':focus-visible'))) return;
       const y = partScrollY(holds[i], k);
       if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
       else window.scrollTo(0, y);

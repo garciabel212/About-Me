@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { inWindows, test } from './check';
 import { SCROLLED, type Landing } from './landing';
 import type { Reading } from './look';
+import { MORE } from './windows';
 
 /** The scene that tells the same as each section of the Read page. */
 const SCENE: Record<string, string> = { overview: 'river', experience: 'brickell', expertise: 'downtown', projects: 'bay', about: 'sunset', contact: 'sunset' };
@@ -65,16 +66,18 @@ async function show(landing: Landing, page: Page, n: number): Promise<void> {
   await landing.rest({ quiet: SCROLLED });
 }
 
-inWindows(['1536x730', '390x664', '393x659'], () => {
+inWindows(['1536x730', '390x664', '393x659'], (_, name) => {
   for (const view of ['cinematic', 'read'] as const) {
-    test(`coming back from a case study returns to the same place, ${view} view`, async ({ landing, page, report }) => {
+    // On a pull request: one view on the laptop, the other on the phone.
+    const tag = (view === 'cinematic') === (name === '1536x730') ? [] : MORE;
+    test(`coming back from a case study returns to the same place, ${view} view`, { tag }, async ({ landing, page, report }) => {
       await landing.open({ view });
       const links = await page.locator(CASE_STUDIES).count();
       await report('the page', links < 2 && `it has ${links} links to a case study`);
       for (let n = 0; n < links; n += 1) {
         await show(landing, page, n);
         const was = { ...(await landing.reading()), y: await page.evaluate(() => scrollY) };
-        await page.locator(CASE_STUDIES).nth(n).click();
+        await landing.follow(page.locator(CASE_STUDIES).nth(n));
         await page.locator('main.case h1').waitFor();
         await landing.rest();
         // By the browser's own button, and by the link on the page, in turn.

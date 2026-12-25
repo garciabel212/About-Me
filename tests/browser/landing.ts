@@ -1,4 +1,4 @@
-import type { Page, ViewportSize } from '@playwright/test';
+import type { Locator, Page, ViewportSize } from '@playwright/test';
 import { flight } from '../../src/flight/flightData';
 import type { Patience, Reading, Scene } from './look';
 
@@ -51,6 +51,15 @@ export class Landing {
   async read(scene: Scene, k: number): Promise<void> {
     await this.scroll(partY(scene, k));
     await this.rest({ quiet: SCROLLED });
+  }
+
+  /** Press a link with the mouse, where it is now. Playwright's own click may scroll the page first, a little. */
+  async follow(link: Locator): Promise<void> {
+    const spot = await link.evaluate((el) => {
+      const { left, top, width, height } = el.getClientRects()[0];
+      return { x: left + width / 2, y: top + height / 2 };
+    });
+    await this.page.mouse.click(spot.x, spot.y);
   }
 
   /** Press one of the buttons in the header, and wait until the page has taken it in. */

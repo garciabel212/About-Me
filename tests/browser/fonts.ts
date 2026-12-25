@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const STYLES = '/fonts/styles';
 const FILES = '/fonts/files';
@@ -18,13 +19,19 @@ export class Fonts {
   private readonly kept = new Map<string, Promise<Buffer | null>>();
   private asked: { file: boolean; font: Promise<Buffer | null> }[] = [];
   private gate = Promise.resolve();
+  /** Settles when the page asks for its first font, or cannot: without the stylesheet it does not know of any. */
+  private wanted = Promise.withResolvers<void>();
 
   async answer(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const file = req.url!.startsWith(FILES);
     const font = this.fetched(req.url!, req.headers['user-agent'] ?? '');
     this.asked.push({ file, font });
-    if (file) await this.gate;
+    if (file) {
+      this.wanted.resolve();
+      await this.gate;
+    }
     const body = await font;
+    if (!body) this.wanted.resolve();
     // Not to be kept by the browser: every page it opens is a first visit.
     if (body) res.writeHead(200, { 'content-type': file ? 'font/woff2' : 'text/css; charset=utf-8', 'cache-control': 'no-store' }).end(body);
     else res.writeHead(502).end();
@@ -34,10 +41,12 @@ export class Fonts {
   hold(): { ready: () => Promise<{ late: number; missing: number }>; bring: () => void } {
     const { promise, resolve } = Promise.withResolvers<void>();
     this.asked = [];
+    this.wanted = Promise.withResolvers<void>();
     this.gate = promise;
     return {
-      /** Wait for the fonts the page has asked for, so that they come at once when they may: how many are late now, and how much Google did not send. */
+      /** Wait for the fonts the page asks for, so that they come at once when they may: how many are late now, and how much Google did not send. */
       ready: async () => {
+        await Promise.race([this.wanted.promise, sleep(5000, undefined, { ref: false })]);
         const asked = await Promise.all(this.asked.map(async ({ file, font }) => ({ file, here: Boolean(await font) })));
         return { late: asked.filter((f) => f.file && f.here).length, missing: asked.filter((f) => !f.here).length };
       },

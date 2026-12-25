@@ -50,6 +50,14 @@ export function installLook() {
     (draw as (...a: unknown[]) => void).apply(this, args);
   };
 
+  // The page's last flight: Lenis on its way somewhere, by itself. Page time (ms), or 0.
+  const lastFlight = { left: 0, landed: 0 };
+  new MutationObserver(() => {
+    const flying = document.documentElement.classList.contains('lenis-smooth');
+    if (flying && (!lastFlight.left || lastFlight.landed)) Object.assign(lastFlight, { left: performance.now(), landed: 0 });
+    else if (!flying && lastFlight.left && !lastFlight.landed) lastFlight.landed = performance.now();
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
+
   // Where the page was last told it had scrolled to. A busy browser says so late, and until then the site cannot know.
   let told = 0;
   addEventListener('scroll', () => (told = scrollY), { capture: true, passive: true });
@@ -221,5 +229,5 @@ export function installLook() {
     return [...missing];
   }
 
-  return { all, words, frame, still, scroll, finish, scenes, reading, hidden, step, drawn, moving, unseen, headerBottom, film: () => film };
+  return { all, words, frame, still, scroll, finish, scenes, reading, hidden, step, drawn, moving, unseen, headerBottom, lastFlight, film: () => film };
 }

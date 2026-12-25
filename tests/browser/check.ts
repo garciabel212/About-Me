@@ -51,7 +51,8 @@ export const test = base.extend<Tools, { wholeFilm: boolean; site: Site }>({
         found.push(...wrong.map((p) => `${where}: ${p}`));
         if (!wrong.length || pictures === PICTURES) return;
         pictures += 1;
-        await page.screenshot({ path: info.outputPath(`problem-${pictures}-${where.replace(/\W+/g, '-')}.png`) });
+        // It waits for the fonts, so there is none while a check keeps those back. The words must come through all the same.
+        await page.screenshot({ path: info.outputPath(`problem-${pictures}-${where.replace(/\W+/g, '-')}.png`), timeout: 5000 }).catch(() => {});
       });
       found.push(...errors.map((e) => `the page reported an error: ${e}`));
       if (!found.length) return;

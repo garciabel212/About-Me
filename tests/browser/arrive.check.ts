@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { inWindows, test } from './check';
+import { inWindows, test, type Report } from './check';
+import type { Fonts } from './fonts';
 import { JUMPED, partY, type Landing } from './landing';
 import { MORE } from './windows';
 
@@ -27,6 +28,13 @@ async function landed(landing: Landing, page: Page, at: string): Promise<string[
   }, shows);
 }
 
+/** Have the fonts ready to come late. */
+async function late(fonts: ReturnType<Fonts['hold']>, report: Report): Promise<void> {
+  const { late, missing } = await fonts.ready();
+  test.skip(missing > 0, 'Google did not send the fonts, so they cannot come late');
+  await report('the fonts', !late && 'the page asks for none, so none can come late');
+}
+
 // Until its fonts are in, the page is measured with stand-ins, and it is split again when they come: the scenes above a
 // link can then have more parts or fewer, which moves it. So the fonts come late here, when it is certain where the page is.
 inWindows(['1440x900', '1280x600', '390x664', '844x390', '1536x730', '1440x789', '1366x650', '1536x650', '1024x700', '393x659'], (_, name) => {
@@ -36,7 +44,7 @@ inWindows(['1440x900', '1280x600', '390x664', '844x390', '1536x730', '1440x789',
       await landing.load({ at });
       await landing.rest({ withoutFonts: true });
       await report(`#${at}`, ...(await landed(landing, page, at)));
-      await report('the fonts', !(await fonts.ready()) && 'none are late');
+      await late(fonts, report);
       fonts.bring();
       await landing.still();
       await landing.rest();
@@ -55,7 +63,7 @@ inWindows(['390x664', '393x659', '1536x730', '1280x600'], (_, name) => {
         const fonts = site.fonts.hold();
         await landing.load();
         await landing.still({ withoutFonts: true });
-        await fonts.ready();
+        await late(fonts, report);
         await report('the link', !(await landing.follow(at)) && 'the page did not fly there');
         fonts.bring();
         onTheWay = await page.evaluate(async () => {

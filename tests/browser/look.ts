@@ -1,0 +1,163 @@
+/** A scene that holds on screen while its parts take turns: held while start <= scrollY <= end, in page pixels. */
+export interface Scene {
+  id: string;
+  start: number;
+  end: number;
+  parts: number;
+}
+
+/** What the reader is on. `between`: the film is flying from one scene to the next. */
+export interface Reading {
+  layout: 'held' | 'between' | 'stacked' | 'read';
+  /** The scene, or on the Read page the section. */
+  topic: string;
+  /** Which part of the scene, however it is split: "brickell:1". */
+  part: string;
+  text: string;
+}
+
+export interface Patience {
+  /** How long nothing may change before the page counts as still (ms). */
+  quiet?: number;
+  /** When to give up waiting (ms). */
+  limit?: number;
+}
+
+declare global {
+  interface Window {
+    look: ReturnType<typeof installLook>;
+  }
+}
+
+/**
+ * Runs inside the page, before the site's own scripts, and so may use nothing from outside itself. It only reads and
+ * waits: whatever the checks do to the page, they do as a visitor would.
+ */
+export function installLook() {
+  const all = <T extends Element = HTMLElement>(selector: string, root: ParentNode = document) => [...root.querySelectorAll<T>(selector)];
+  const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
+  const words = (el: Element | null | undefined) => ((el as HTMLElement | null | undefined)?.innerText ?? '').replace(/\s+/g, ' ').trim();
+  const headerBottom = () => document.querySelector('header')!.getBoundingClientRect().bottom;
+
+  // Which picture of the film was painted last.
+  let film = -1;
+  const draw = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+    const picture = args[0];
+    if (this.canvas.className === 'film__canvas' && picture instanceof HTMLImageElement) film = Number(/f(\d+)\.webp$/.exec(picture.src)?.[1] ?? -1);
+    (draw as (...a: unknown[]) => void).apply(this, args);
+  };
+
+  /** Everything that can still change by itself. What is under way reads differently every time, so it never counts as still. */
+  const state = (): Record<string, string> => ({
+    'the address': location.hash,
+    'the scroll position': String(Math.round(scrollY)),
+    'the length of the page': String(document.documentElement.scrollHeight),
+    'the scenes': all('[data-point]')
+      .map((s) => [s.dataset.parts, s.matches('[data-held]'), s.matches('[data-arrived]'), all('[data-on]', s).length, ...all('.scene__part', s).map((p) => `${p.dataset.part}${p.dataset.state}`)].join())
+      .join('|'),
+    'a flight': document.documentElement.classList.contains('lenis-smooth') ? String(performance.now()) : '',
+    'the fonts': document.fonts.status === 'loaded' ? '' : String(performance.now()),
+  });
+
+  /**
+   * Wait until nothing has changed for `quiet` ms. The default is longer than the page's own delays: it measures itself
+   * again 200 ms after a resize, and learns its new length 250 ms late. A slow computer gets longer, not less certain:
+   * however long a frame took, it counts for 50 ms at most.
+   */
+  async function still({ quiet = 350, limit = 20_000 }: Patience = {}): Promise<void> {
+    const begun = performance.now();
+    const changed: Record<string, number> = {};
+    let was = state();
+    let last = begun;
+    let calm = 0;
+    while (calm < quiet) {
+      await frame();
+      const now = performance.now();
+      const is = state();
+      const moved = Object.keys(is).filter((k) => is[k] !== was[k]);
+      moved.forEach((k) => (changed[k] = now));
+      calm = moved.length ? 0 : calm + Math.min(now - last, 50);
+      was = is;
+      last = now;
+      if (now - begun > limit) {
+        const culprits = Object.keys(changed).filter((k) => now - changed[k] < 1000);
+        throw new Error(`the page did not come to rest in ${limit / 1000} s: ${culprits.join(', ') || 'something'} kept changing`);
+      }
+    }
+  }
+
+  const running = () => document.getAnimations().filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime));
+
+  /** Bring every animation to its end, instead of waiting it out: the same resting state a reader sees, sooner. */
+  async function finish(): Promise<void> {
+    for (let moves = running(); moves.length; moves = running()) {
+      moves.forEach((a) => a.finish());
+      // Whatever waited for them (the light's wipe takes its mask off) goes next.
+      await frame();
+      await frame();
+    }
+  }
+
+  const scenes = (): Scene[] =>
+    all('[data-point]').map((s) => {
+      const start = s.getBoundingClientRect().top + scrollY;
+      return { id: s.dataset.point!, start, end: start + s.offsetHeight - s.querySelector<HTMLElement>('.scene__stage')!.offsetHeight, parts: Number(s.dataset.parts) };
+    });
+
+  function reading(): Reading {
+    const held = document.querySelector<HTMLElement>('[data-held]');
+    if (held) {
+      const part = held.querySelector<HTMLElement>('.scene__part[data-state="active"]')!;
+      const step = held.matches('[data-list]') ? part.querySelector('.point-steps__step[data-on]') : null;
+      return { layout: 'held', topic: held.dataset.point!, part: part.dataset.part!, text: words(step ?? part) };
+    }
+    const stacked = Boolean(document.querySelector('.landing--still'));
+    if (document.querySelector('.landing') && !stacked) return { layout: 'between', topic: '', part: '', text: '' };
+    // Everything is on one long page: the last thing that starts above the middle of the window.
+    const onScreen = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      return r.height > 0 && r.bottom > 70 && r.top < innerHeight - 20;
+    };
+    const spots = all(stacked ? '.scene__part .point-steps__step, .scene__part [data-block]' : 'main section[id] :is(h2, h3, p)').filter(onScreen);
+    const at = spots.filter((el) => el.getBoundingClientRect().top <= innerHeight * 0.42).at(-1) ?? spots[0];
+    return {
+      layout: stacked ? 'stacked' : 'read',
+      topic: at?.closest<HTMLElement>('[data-point]')?.dataset.point ?? at?.closest('section[id]')?.id ?? '',
+      part: at?.closest<HTMLElement>('.scene__part')?.dataset.part ?? '',
+      text: words(at),
+    };
+  }
+
+  /** Why the reader cannot see this link or line, in words; '' when they can. `box`: where on the screen it is. */
+  function hidden(el: Element, box = el.getBoundingClientRect()): string {
+    const scene = el.closest('.landing:not(.landing--still) [data-point]');
+    let [top, bottom] = [headerBottom(), innerHeight];
+    if (scene) {
+      if (!scene.matches('[data-arrived]')) return 'its scene is not written yet';
+      if (el.closest('.scene__part:not([data-state="active"])')) return 'another part of its scene is showing';
+      if (el.closest('.point-steps__step:not([data-on])')) return 'another step is showing';
+      if (el.closest('.scene__part')) {
+        const parts = scene.querySelector('.scene__parts')!.getBoundingClientRect();
+        [top, bottom] = [Math.max(top, parts.top), Math.min(bottom, parts.bottom)];
+      }
+    }
+    if (box.top < top - 1) return `it is cut off at the top by ${Math.round(top - box.top)}px`;
+    if (box.bottom > bottom + 1) return `it is cut off at the bottom by ${Math.round(box.bottom - bottom)}px`;
+    return '';
+  }
+
+  /** What is on its way somewhere on the landing: "scene__part.transform", "point-steps__step.step-glide". */
+  const moving = () => [
+    ...new Set(
+      running().flatMap((a) => {
+        const { target, pseudoElement } = a.effect as KeyframeEffect;
+        if (!target?.closest('.landing')) return [];
+        const name = (a as CSSTransition).transitionProperty ?? (a as CSSAnimation).animationName ?? a.id;
+        return [`${target.classList[0]}${pseudoElement ?? ''}.${name}`];
+      }),
+    ),
+  ];
+
+  return { all, words, frame, still, finish, scenes, reading, hidden, moving, headerBottom, film: () => film };
+}

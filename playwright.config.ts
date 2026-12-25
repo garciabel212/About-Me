@@ -14,6 +14,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: CI,
   timeout: 120_000,
+  use: { actionTimeout: 10_000 },
   reporter: CI ? [['github'], ['list']] : 'list',
   projects: [
     { name: 'chrome', use: chrome, ...quick },

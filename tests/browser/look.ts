@@ -59,6 +59,8 @@ export function installLook() {
       .map((s) => [s.dataset.parts, s.matches('[data-held]'), s.matches('[data-arrived]'), all('[data-on]', s).length, ...all('.scene__part', s).map((p) => `${p.dataset.part}${p.dataset.state}`)].join())
       .join('|'),
     'a flight': document.documentElement.classList.contains('lenis-smooth') ? String(performance.now()) : '',
+    // The page left behind stays in the document until it has faded out.
+    'a change of page': all('main').length > 1 ? String(performance.now()) : '',
     'the fonts': document.fonts.status === 'loaded' ? '' : String(performance.now()),
   });
 

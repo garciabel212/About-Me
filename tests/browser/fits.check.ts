@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { flight } from '../../src/flight/flightData';
 import { inWindows, test, type Report } from './check';
 import type { Landing } from './landing';
 import { EVERY, TOO_SHORT } from './windows';
@@ -41,7 +42,9 @@ function measure({ id, k }: { id: string; k: number }) {
 /** Scenes hold and their parts take turns: stop at every one. */
 async function walk(landing: Landing, page: Page, report: Report): Promise<void> {
   const wide = page.viewportSize()!.width >= WIDE;
-  for (const scene of await landing.scenes()) {
+  const scenes = await landing.scenes();
+  await report('the landing', scenes.length !== flight.stops.length && `it has ${scenes.length} scenes, and the film stops ${flight.stops.length} times`);
+  for (const scene of scenes) {
     let rail = 0;
     for (let k = 0; k < scene.parts; k += 1) {
       await landing.read(scene, k);

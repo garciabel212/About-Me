@@ -1,0 +1,25 @@
+import { defineConfig } from '@playwright/test';
+import { MORE } from './tests/browser/windows';
+
+const CI = Boolean(process.env.CI);
+/** On a computer, the Chrome that is already installed; on GitHub, the Chromium this version of Playwright was made for. */
+const chrome = { browserName: 'chromium', channel: CI ? 'chromium' : 'chrome' } as const;
+/** The windows a pull request checks. */
+const quick = { grepInvert: new RegExp(MORE) };
+const walk = { testMatch: '**/fits.check.ts', ...quick, default: false };
+
+export default defineConfig({
+  testDir: 'tests/browser',
+  testMatch: '**/*.check.ts',
+  fullyParallel: true,
+  forbidOnly: CI,
+  timeout: 120_000,
+  reporter: CI ? [['github'], ['list']] : 'list',
+  projects: [
+    { name: 'chrome', use: chrome, ...quick },
+    { name: 'every-window', use: chrome, default: false },
+    // The walk through every part, in the other two browser engines.
+    { name: 'firefox', use: { browserName: 'firefox' }, ...walk },
+    { name: 'webkit', use: { browserName: 'webkit' }, ...walk },
+  ],
+});

@@ -12,6 +12,8 @@ export default defineConfig<object, { wholeFilm: boolean }>({
   testDir: 'tests/browser',
   testMatch: '**/*.check.ts',
   fullyParallel: true,
+  // On GitHub's four processors, three pages at a time are quicker than two, and as steady.
+  workers: CI ? '75%' : undefined,
   forbidOnly: CI,
   timeout: 120_000,
   use: { actionTimeout: 10_000 },

@@ -1,11 +1,10 @@
 import { test as base, type Page, type ViewportSize } from '@playwright/test';
+import { isFont } from './fonts';
 import { Landing } from './landing';
 import { installLook } from './look';
 import { serveSite, type Site } from './site';
 import { MORE, PULL_REQUEST, sizeOf } from './windows';
 
-/** The fonts come from Google. A slow or missing one is not the site's doing, and the page is measured with whatever came. */
-const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 /** Enough to see what broke, when everything did. */
 const MOST = 25;
 const PICTURES = 4;
@@ -18,12 +17,12 @@ interface Tools {
   report: Report;
 }
 
-/** Errors the page itself logs or throws, as they come. */
+/** Errors the page itself logs or throws, as they come. A font that Google did not send is not the site's doing. */
 function listen(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
-    if (m.type() === 'error' && !FONTS.test(m.location().url)) errors.push(m.text());
+    if (m.type() === 'error' && !isFont(new URL(m.location().url || 'about:blank').pathname)) errors.push(m.text());
   });
   return errors;
 }

@@ -2,8 +2,8 @@ import type { Page, ViewportSize } from '@playwright/test';
 import { flight } from '../../src/flight/flightData';
 import type { Patience, Reading, Scene } from './look';
 
-/** Longer than any delay of the page's own after it is laid out anew, and enough after a plain jump (ms). */
-const JUMPED = 100;
+/** How long nothing may change after a plain jump, which the page answers at once (ms). Anything slower takes the default. */
+export const JUMPED = 100;
 
 /** Where to scroll to read part `k` of a scene: a little inside its stretch, clear of where it would change. */
 export const partY = (scene: Scene, k: number) => scene.start + (k === 0 ? 2 : (k + 0.15) * ((scene.end - scene.start) / scene.parts));
@@ -66,6 +66,13 @@ export class Landing {
   async read(scene: Scene, k: number): Promise<void> {
     await this.jump(partY(scene, k));
     await this.rest({ quiet: JUMPED });
+  }
+
+  /** Press one of the buttons in the header, and wait until the page has taken it in. */
+  async press(name: 'Cinematic' | 'Read' | 'Motion'): Promise<void> {
+    // "Read page", where there is room for it.
+    await this.page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+    await this.rest();
   }
 
   scenes(): Promise<Scene[]> {

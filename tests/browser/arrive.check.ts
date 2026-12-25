@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { inWindows, test } from './check';
-import { partY, type Landing } from './landing';
+import { JUMPED, partY, type Landing } from './landing';
 import { MORE } from './windows';
 
 /** Links into the page: the part they must come to rest on, and something of its own that must show there. */
@@ -107,7 +107,7 @@ inWindows(['1440x900', '390x664'], ({ height }) => {
     let links = 0;
     for (const scene of (await landing.scenes()).slice(1)) {
       await landing.jump(scene.start - height * 0.12);
-      await landing.still({ quiet: 100 });
+      await landing.still({ quiet: JUMPED });
       const found = await page.evaluate((id) => {
         const el = document.querySelector(`[data-point="${id}"]`)!;
         const spots = window.look.all('a', el).map((a) => ({ a, r: a.getBoundingClientRect() })).filter(({ r }) => r.top > 0 && r.bottom < innerHeight);

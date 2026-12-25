@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import sharp from 'sharp';
 import { inWindows, test, type Report } from './check';
+import { JUMPED } from './landing';
 import { EVERY } from './windows';
 
 // The text sits on moving film, so its contrast cannot be read from the styles: it is measured, line by line, against
@@ -98,7 +99,7 @@ inWindows(EVERY, () => {
       const step = await page.evaluate(({ top, bottom }) => innerHeight - window.look.headerBottom() - top - bottom - 60, FADE);
       for (let y = 0; y < end + step; y += step) {
         await landing.jump(Math.min(y, end));
-        await landing.rest({ quiet: 100 });
+        await landing.rest({ quiet: JUMPED });
         lines += await readLines(page, `${Math.round(y)}px down the page`, report);
       }
     } else {

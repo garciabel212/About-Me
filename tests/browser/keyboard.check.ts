@@ -1,5 +1,5 @@
 import { inWindows, test } from './check';
-import { JUMPED } from './landing';
+import { SCROLLED } from './landing';
 import { MORE } from './windows';
 
 inWindows(['1440x900', '1536x730', '1280x720'], () => {
@@ -8,7 +8,7 @@ inWindows(['1440x900', '1536x730', '1280x720'], () => {
     let links = 0;
     for (let presses = 0; presses < 80; presses += 1) {
       await page.keyboard.press('Tab');
-      await landing.rest({ quiet: JUMPED });
+      await landing.rest({ quiet: SCROLLED });
       const at = await page.evaluate(() => {
         const link = document.activeElement!;
         const scene = link.closest<HTMLElement>('[data-point]');
@@ -28,7 +28,7 @@ inWindows(['1440x900'], () => {
     await landing.open();
     for (const link of ['[data-point="bay"] a[href$="aac-communication-app"]', '.point-steps__step:nth-child(4) a']) {
       await page.focus(link);
-      await landing.rest({ quiet: JUMPED });
+      await landing.rest({ quiet: SCROLLED });
       const hidden = await page.evaluate((selector) => {
         const el = document.querySelector(selector)!;
         return document.activeElement === el ? window.look.hidden(el) : 'it lost the focus';
@@ -58,14 +58,14 @@ READING.forEach(([name, key], i) =>
     test(`${key} stops at every part`, { tag: i < 2 ? [] : MORE }, async ({ landing, page, report }) => {
       await landing.open();
       if (['PageUp', 'Shift+Space'].includes(key)) {
-        await landing.jump(1e7);
+        await landing.scroll(1e7);
         await landing.rest();
       }
       const parts = (await landing.scenes()).flatMap((s) => Array.from({ length: s.parts }, (_, k) => `${s.id} ${k + 1}/${s.parts}`));
       const seen = new Set([await page.evaluate(resting)]);
       for (let presses = 0; presses < parts.length + 5 && !parts.every((p) => seen.has(p)); presses += 1) {
         await page.keyboard.press(key);
-        await landing.still({ quiet: JUMPED });
+        await landing.still({ quiet: SCROLLED });
         seen.add(await page.evaluate(resting));
       }
       await report(key, ...parts.filter((p) => !seen.has(p)).map((p) => `it never came to rest at ${p}`));

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { inWindows, test } from './check';
-import { JUMPED, type Landing } from './landing';
+import { SCROLLED, type Landing } from './landing';
 import type { Reading } from './look';
 import { MORE, sizeOf } from './windows';
 
@@ -56,8 +56,8 @@ const layout = () => {
 
 /** Scroll to the middle of the page, where a scene left over from before would show, and look. */
 async function layoutOf(landing: Landing, page: Page): Promise<string> {
-  await landing.jump((await landing.scene('bay')).start + 4);
-  await landing.rest({ quiet: JUMPED });
+  await landing.scroll((await landing.scene('bay')).start + 4);
+  await landing.rest({ quiet: SCROLLED });
   return page.evaluate(layout);
 }
 

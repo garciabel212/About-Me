@@ -1,13 +1,13 @@
 import { inWindows, test } from './check';
-import { JUMPED } from './landing';
+import { SCROLLED } from './landing';
 
 inWindows(['1440x900', '390x664', '1536x730'], () => {
   test('find in page brings its match on screen', async ({ landing, page, report }) => {
     await landing.open();
     for (const words of ['Globenet', 'Salesforce', 'React Three Fiber', 'Florida Atlantic', 'Miami']) {
       await page.evaluate(() => getSelection()!.removeAllRanges());
-      await landing.jump(0);
-      await landing.rest({ quiet: JUMPED });
+      await landing.scroll(0);
+      await landing.rest({ quiet: SCROLLED });
       // The browser selects a match when its find bar closes, and window.find does the same.
       const found = await page.evaluate((w) => (window as unknown as { find: (text: string) => boolean }).find(w), words);
       await landing.rest();
@@ -26,8 +26,8 @@ inWindows(['1440x900'], () => {
     await landing.open();
     const bay = await landing.scene('bay');
     await landing.read(bay, bay.parts - 1);
-    await landing.jump(bay.end + 90);
-    await landing.rest({ quiet: JUMPED });
+    await landing.scroll(bay.end + 90);
+    await landing.rest({ quiet: SCROLLED });
     const line = await page.evaluate(() => {
       const { left, top } = window.look.all('[data-point="bay"] .scene__part[data-state="active"] p').at(-1)!.getBoundingClientRect();
       return { x: left + 12, y: top + 12, at: scrollY };
@@ -45,8 +45,8 @@ inWindows(['1440x900'], () => {
     await landing.open();
     const beach = await landing.scene('beach');
     await landing.read(beach, 0);
-    await landing.jump(beach.start - 40);
-    await landing.rest({ quiet: JUMPED });
+    await landing.scroll(beach.start - 40);
+    await landing.rest({ quiet: SCROLLED });
     const link = await page.evaluate(() => {
       const box = document.querySelector('[data-point="beach"] .scene__part[data-state="active"] a')!.getBoundingClientRect();
       return { x: box.left + 20, y: box.top + box.height / 2 };

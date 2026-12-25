@@ -37,6 +37,32 @@ npm run dev
 npm run build
 ```
 
+### Checks
+
+```bash
+# Lint and unit tests
+npm run lint
+npm test
+
+# The landing in a real browser: builds the site, then uses it in Chrome the way a visitor would
+npm run test:browser
+
+# The same in all 20 window sizes instead of 5
+npm run test:browser:all
+
+# How smoothly the landing scrolls: measures and prints, and never fails
+npm run test:browser:timing
+```
+
+The browser checks ([`tests/browser`](tests/browser)) cover what unit tests cannot see: that every part fits the window and can be read, that links, Tab, Space and find in page lead to something visible, and that switching modes, resizing or coming back keeps your place. They use the Chrome that is already installed. A failure names the window size and what went wrong, and leaves pictures in `test-results/`. For one group or one window, build once and name it: `npx playwright test keyboard`, or `npx playwright test -g 1280x600`.
+
+Every pull request runs lint, the unit tests, the build and the browser checks ([`ci.yml`](.github/workflows/ci.yml)), and walks through every part in Firefox and WebKit (Safari's engine) too. To do that on your own computer, first download Playwright's copies of those two:
+
+```bash
+npx playwright install firefox webkit
+npx playwright test --project=firefox --project=webkit
+```
+
 ---
 
 ## 📄 License

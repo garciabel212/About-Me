@@ -8,7 +8,7 @@ const chrome = { browserName: 'chromium', channel: CI ? 'chromium' : 'chrome' } 
 const quick = { grepInvert: new RegExp(MORE) };
 const walk = { testMatch: '**/fits.check.ts', ...quick, default: false };
 
-export default defineConfig({
+export default defineConfig<object, { wholeFilm: boolean }>({
   testDir: 'tests/browser',
   testMatch: '**/*.check.ts',
   fullyParallel: true,
@@ -22,5 +22,7 @@ export default defineConfig({
     // The walk through every part, in the other two browser engines.
     { name: 'firefox', use: { browserName: 'firefox' }, ...walk },
     { name: 'webkit', use: { browserName: 'webkit' }, ...walk },
+    // Measures and prints, one thing at a time. Nothing in it can fail for being slow.
+    { name: 'timing', use: { ...chrome, wholeFilm: true }, testMatch: '**/*.timing.ts', workers: 1, default: false },
   ],
 });

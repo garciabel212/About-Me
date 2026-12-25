@@ -50,15 +50,22 @@ export function installLook() {
     (draw as (...a: unknown[]) => void).apply(this, args);
   };
 
+  // Where the page was last told it had scrolled to. A busy browser says so late, and until then the site cannot know.
+  let told = 0;
+  addEventListener('scroll', () => (told = scrollY), { capture: true, passive: true });
+
   /** Everything that can still change by itself. What is under way reads differently every time, so it never counts as still. */
   const state = (): Record<string, string> => ({
     'the address': location.hash,
     'the scroll position': String(Math.round(scrollY)),
+    'a scroll the site has not heard of': Math.abs(scrollY - told) > 1 ? String(performance.now()) : '',
     'the length of the page': String(document.documentElement.scrollHeight),
     'the scenes': all('[data-point]')
       .map((s) => [s.dataset.parts, s.matches('[data-held]'), s.matches('[data-arrived]'), all('[data-on]', s).length, ...all('.scene__part', s).map((p) => `${p.dataset.part}${p.dataset.state}`)].join())
       .join('|'),
     'a flight': document.documentElement.classList.contains('lenis-smooth') ? String(performance.now()) : '',
+    // Once the film is in, the site measures itself again, and puts back a reader who is scrolling at that moment.
+    'the loading of the film': document.readyState === 'complete' ? '' : String(performance.now()),
     // The page left behind stays in the document until it has faded out.
     'a change of page': all('main').length > 1 ? String(performance.now()) : '',
     'the fonts': document.fonts.status === 'loaded' ? '' : String(performance.now()),
@@ -67,12 +74,13 @@ export function installLook() {
   /**
    * Wait until nothing has changed for `quiet` ms. The default is longer than the page's own delays: it measures itself
    * again 200 ms after a resize, and learns its new length 250 ms late. A slow computer gets longer, not less certain:
-   * however long a frame took, it counts for 50 ms at most.
+   * however long a frame took, it counts for 25 ms at most.
    */
   async function still({ quiet = 350, limit = 20_000, withoutFonts = false }: Patience = {}): Promise<void> {
     const begun = performance.now();
     const changed: Record<string, number> = {};
-    const look = () => (withoutFonts ? { ...state(), 'the fonts': '' } : state());
+    // Safari and Firefox do not call a page loaded while a font of it is missing.
+    const look = () => (withoutFonts ? { ...state(), 'the fonts': '', 'the loading of the film': '' } : state());
     let was = look();
     let last = begun;
     let calm = 0;
@@ -82,7 +90,7 @@ export function installLook() {
       const is = look();
       const moved = Object.keys(is).filter((k) => is[k] !== was[k]);
       moved.forEach((k) => (changed[k] = now));
-      calm = moved.length ? 0 : calm + Math.min(now - last, 50);
+      calm = moved.length ? 0 : calm + Math.min(now - last, 25);
       was = is;
       last = now;
       if (now - begun > limit) {
@@ -92,7 +100,24 @@ export function installLook() {
     }
   }
 
-  const running = () => document.getAnimations().filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime));
+  /** Scroll the way a reader does, a window at a time at most: the page has to follow all the way, not only to know where it ends. */
+  async function scroll(y: number): Promise<void> {
+    const step = innerHeight;
+    const end = Math.max(0, Math.min(y, document.documentElement.scrollHeight - innerHeight));
+    for (let at = scrollY; at !== end; ) {
+      at += Math.max(-step, Math.min(step, end - at));
+      window.scrollTo({ top: at, behavior: 'instant' });
+      await frame();
+    }
+  }
+
+  /** What is on its way somewhere, or is there already but not shown so: a busy Safari is late with the end of a move. */
+  const running = () =>
+    document.getAnimations().filter((a) => {
+      const { endTime, fill } = a.effect!.getComputedTiming();
+      // Once its end is shown a move is no longer listed, unless it holds the page in that state.
+      return Number.isFinite(endTime) && (a.playState === 'running' || (a.playState === 'finished' && !/forwards|both/.test(fill!)));
+    });
 
   /** Bring every animation to its end, instead of waiting it out: the same resting state a reader sees, sooner. */
   async function finish(): Promise<void> {
@@ -102,6 +127,8 @@ export function installLook() {
       await frame();
       await frame();
     }
+    // Safari shows the end of a move one frame after it has dropped it from the list.
+    await frame();
   }
 
   const scenes = (): Scene[] =>
@@ -194,5 +221,5 @@ export function installLook() {
     return [...missing];
   }
 
-  return { all, words, frame, still, finish, scenes, reading, hidden, step, drawn, moving, unseen, headerBottom, film: () => film };
+  return { all, words, frame, still, scroll, finish, scenes, reading, hidden, step, drawn, moving, unseen, headerBottom, film: () => film };
 }

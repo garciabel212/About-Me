@@ -2,8 +2,8 @@ import type { Page, ViewportSize } from '@playwright/test';
 import { flight } from '../../src/flight/flightData';
 import type { Patience, Reading, Scene } from './look';
 
-/** How long nothing may change after a plain jump, which the page answers at once (ms). Anything slower takes the default. */
-export const JUMPED = 100;
+/** How long nothing may change after scrolling, which the page answers at once (ms). Anything slower takes the default. */
+export const SCROLLED = 100;
 
 /** Where to scroll to read part `k` of a scene: a little inside its stretch, clear of where it would change. */
 export const partY = (scene: Scene, k: number) => scene.start + (k === 0 ? 2 : (k + 0.15) * ((scene.end - scene.start) / scene.parts));
@@ -57,15 +57,15 @@ export class Landing {
     }, patience);
   }
 
-  /** Go straight to a scroll position. The site glides there when asked plainly, so the jump says it wants none. */
-  jump(y: number): Promise<void> {
-    return this.page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
+  /** Scroll to a position, a window at a time at most. */
+  scroll(y: number): Promise<void> {
+    return this.page.evaluate((top) => window.look.scroll(top), y);
   }
 
   /** Go to a part of a scene and wait until it is the one being read. */
   async read(scene: Scene, k: number): Promise<void> {
-    await this.jump(partY(scene, k));
-    await this.rest({ quiet: JUMPED });
+    await this.scroll(partY(scene, k));
+    await this.rest({ quiet: SCROLLED });
   }
 
   /** Press one of the buttons in the header, and wait until the page has taken it in. */

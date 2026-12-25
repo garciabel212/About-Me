@@ -34,8 +34,14 @@ function measure({ id, k }: { id: string; k: number }) {
     light: mark ? middle(box('.scene__head')!) - middle(mark) : NaN,
     lightShows: getComputedStyle(scene.querySelector('.scene__head')!).opacity === '1',
     lit: all('.scene__mark[data-on]', scene).length,
-    menu: document.querySelector('header a[aria-current="location"]')?.textContent?.trim() ?? 'nothing',
   };
+}
+
+/** Wait for the menu to light up an entry, which it does a moment after the scroll. Returns what is wrong if it does not. */
+async function menu(page: Page, entry: string): Promise<string> {
+  const lit = page.locator('.site-nav a[aria-current="location"]');
+  if (await lit.filter({ hasText: entry }).waitFor({ timeout: 5000 }).then(() => true, () => false)) return '';
+  return `the menu says ${(await lit.allTextContents()).join() || 'nothing'} instead of ${entry}`;
 }
 
 /** Scenes hold and their parts take turns: stop at every one. */
@@ -58,7 +64,7 @@ export async function takeTurns(landing: Landing, page: Page, report: Report): P
         !m.label && 'the label above the headline is cut off',
         m.lightShows ? !(Math.abs(m.light) <= 1.5) && `the light is ${Math.round(m.light)}px off its mark` : 'the light is not showing',
         m.lit !== k + 1 && `${m.lit} marks are lit instead of ${k + 1}`,
-        wide && m.menu !== MENU[scene.id] && `the menu says ${m.menu} instead of ${MENU[scene.id]}`,
+        wide && (await menu(page, MENU[scene.id])),
         sideways > 0 && `the page slides sideways by ${sideways}px`,
         Math.abs(m.rail - rail) > 1 && `the light's rail moved ${Math.round(m.rail - rail)}px against the text`,
         k === 0 && (await landing.film(scene.id)),
@@ -85,7 +91,7 @@ export async function allShows(page: Page, report: Report): Promise<void> {
 }
 
 export async function endsAtTheFooter(landing: Landing, page: Page, report: Report): Promise<void> {
-  await landing.jump(1e7);
+  await landing.scroll(1e7);
   await landing.rest();
   const below = await page.evaluate(() => document.documentElement.scrollHeight - (document.querySelector('.site-footer')!.getBoundingClientRect().bottom + scrollY));
   await report('the end of the page', below > 1 && `there are ${Math.round(below)}px of nothing under the footer`);

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { inWindows, test } from './check';
-import { JUMPED, type Landing } from './landing';
+import { SCROLLED, type Landing } from './landing';
 import type { Reading } from './look';
 
 /** The scene that tells the same as each section of the Read page. */
@@ -19,8 +19,8 @@ inWindows(['1536x730', '390x664', '1440x900', '393x659'], () => {
     await landing.open({ view: 'read' });
     for (const [id, scene] of Object.entries(SCENE)) {
       const top = await page.evaluate((s) => document.getElementById(s)!.getBoundingClientRect().top + scrollY, id);
-      await landing.jump(id === 'overview' ? 0 : top - 90);
-      await landing.rest({ quiet: JUMPED });
+      await landing.scroll(id === 'overview' ? 0 : top - 90);
+      await landing.rest({ quiet: SCROLLED });
       await landing.press('Cinematic');
       const cinematic = await landing.reading();
       await report(`from ${id} to Cinematic`, (cinematic.layout !== 'held' || cinematic.topic !== scene) && `it shows ${shows(cinematic)} instead of ${scene}`);
@@ -61,8 +61,8 @@ async function show(landing: Landing, page: Page, n: number): Promise<void> {
     return { scene: scene?.dataset.point, k: turns.findIndex((t) => t.contains(el)), y: el.getBoundingClientRect().top + scrollY - innerHeight / 2 };
   }, [CASE_STUDIES, n] as const);
   if (link.scene) return landing.read(await landing.scene(link.scene), link.k);
-  await landing.jump(link.y);
-  await landing.rest({ quiet: JUMPED });
+  await landing.scroll(link.y);
+  await landing.rest({ quiet: SCROLLED });
 }
 
 inWindows(['1536x730', '390x664', '393x659'], () => {

@@ -21,6 +21,8 @@ export interface Patience {
   quiet?: number;
   /** When to give up waiting (ms). */
   limit?: number;
+  /** The fonts are being kept back: do not wait for them. */
+  withoutFonts?: boolean;
 }
 
 declare global {
@@ -65,16 +67,17 @@ export function installLook() {
    * again 200 ms after a resize, and learns its new length 250 ms late. A slow computer gets longer, not less certain:
    * however long a frame took, it counts for 50 ms at most.
    */
-  async function still({ quiet = 350, limit = 20_000 }: Patience = {}): Promise<void> {
+  async function still({ quiet = 350, limit = 20_000, withoutFonts = false }: Patience = {}): Promise<void> {
     const begun = performance.now();
     const changed: Record<string, number> = {};
-    let was = state();
+    const look = () => (withoutFonts ? { ...state(), 'the fonts': '' } : state());
+    let was = look();
     let last = begun;
     let calm = 0;
     while (calm < quiet) {
       await frame();
       const now = performance.now();
-      const is = state();
+      const is = look();
       const moved = Object.keys(is).filter((k) => is[k] !== was[k]);
       moved.forEach((k) => (changed[k] = now));
       calm = moved.length ? 0 : calm + Math.min(now - last, 50);
@@ -147,6 +150,17 @@ export function installLook() {
     return '';
   }
 
+  /** Why Expertise's step being read does not show its examples, in words; '' when it does. */
+  function step(): string {
+    const part = document.querySelector('[data-point="downtown"] .scene__part[data-state="active"]')!;
+    const lit = part.querySelector('.point-steps__step[data-on]');
+    const examples = lit?.querySelector<HTMLElement>('.point-steps__detail');
+    if (!part.querySelector('.point-steps__step')) return ''; // past the steps, at the tools
+    if (!lit || !examples) return `no step is lit, though "${words(part.querySelector('h3'))}" is on screen`;
+    const { opacity, position } = getComputedStyle(examples);
+    return opacity === '1' && position === 'static' && examples.offsetHeight > 20 ? '' : `"${words(lit.querySelector('h3'))}" shows no examples`;
+  }
+
   /** What is on its way somewhere on the landing: "scene__part.transform", "point-steps__step.step-glide". */
   const moving = () => [
     ...new Set(
@@ -159,5 +173,17 @@ export function installLook() {
     ),
   ];
 
-  return { all, words, frame, still, finish, scenes, reading, hidden, moving, headerBottom, film: () => film };
+  /** Go to a scroll position and watch for the motion that must play there, given as patterns by name. Returns the names of what never did. */
+  async function unseen(y: number, wanted: Record<string, string>, limit = 3000): Promise<string[]> {
+    const missing = new Set(Object.keys(wanted));
+    window.scrollTo({ top: y, behavior: 'instant' });
+    for (const begun = performance.now(); missing.size && performance.now() - begun < limit; ) {
+      await frame();
+      const now = moving();
+      missing.forEach((name) => now.some((m) => new RegExp(wanted[name]).test(m)) && missing.delete(name));
+    }
+    return [...missing];
+  }
+
+  return { all, words, frame, still, finish, scenes, reading, hidden, step, moving, unseen, headerBottom, film: () => film };
 }

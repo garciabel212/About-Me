@@ -29,6 +29,21 @@ export class Landing {
     await this.page.waitForSelector(view === 'read' ? 'main section[id]' : '[data-point]');
   }
 
+  /** Follow a link into the page that is already open. Settles once the page is on its way there; false if it never sets off. */
+  follow(at: string, limit = 5000): Promise<boolean> {
+    return this.page.evaluate(
+      ([id, ms]) =>
+        new Promise<boolean>((done) => {
+          const html = document.documentElement;
+          const watch = new MutationObserver(() => html.classList.contains('lenis-smooth') && done(true));
+          watch.observe(html, { attributeFilter: ['class'] });
+          setTimeout(() => done(false), ms);
+          location.hash = `#/#${id}`;
+        }),
+      [at, limit] as const,
+    );
+  }
+
   /** Wait until nothing on the page changes any more, letting everything play out at its own speed. */
   still(patience: Patience = {}): Promise<void> {
     return this.page.evaluate((p) => window.look.still(p), patience);

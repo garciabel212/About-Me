@@ -1,19 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { lightFor, pathD, reached, samplePath, type Node } from './lightCurve';
-
-/** Centers of the points' light nodes, relative to the landing's top-left. */
-export function measureNodes(root: Element, origin: Element = root): Node[] {
-  // Measured against the light layer itself: a camera sway that moves text and light together cancels out.
-  const r = origin.getBoundingClientRect();
-  return [...root.querySelectorAll('[data-node]')].map((el) => {
-    const b = el.getBoundingClientRect();
-    const node: Node = { x: b.left - r.left + b.width / 2, y: b.top - r.top + b.height / 2 };
-    if (el.getAttribute?.('data-node') === 'exit') node.exit = true;
-    return node;
-  });
-}
+import { pathD, pointAt, samplePath } from './lightCurve';
+import { gapNodes, measureScenes, type SceneBox } from './measureScenes';
+import { onPageScroll } from './pageScroll';
+import { gapProgress, type Hold } from './scenes';
+import { holdsFrom } from './useScenes';
 
 /** The light's drawing area: the landing's own box. Never scrollHeight, which counts the SVG itself and only ever grows. */
 export function landingSize(root: HTMLElement): { w: number; h: number } {
@@ -21,75 +11,71 @@ export function landingSize(root: HTMLElement): { w: number; h: number } {
 }
 
 /**
- * The one glowing light that joins the points. It is drawn over the whole
- * landing, so it scrolls with the text; scroll sets how much is lit and where
- * the bright head is, by writing attributes directly (no React render per frame).
+ * The light between scenes. While a scene holds, its rail (inside the stage) is the light; in each gap
+ * the light flies an S-curve from one scene's exit to the next scene's entry, drawn by scroll and
+ * passing behind buildings (the building layer sits above this one). Attributes are written directly:
+ * no React render per frame.
  */
 export default function LightPath({ motion }: { motion: boolean }) {
   const svg = useRef<SVGSVGElement>(null);
-  const [nodes, setNodes] = useState<Node[]>([]);
+  const [boxes, setBoxes] = useState<SceneBox[]>([]);
+  const [holds, setHolds] = useState<Hold[]>([]);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const d = useMemo(() => pathD(nodes), [nodes]);
-  const samples = useMemo(() => samplePath(nodes), [nodes]);
-  const stops = useMemo(() => nodes.filter((n) => !n.exit), [nodes]);
+  const gaps = useMemo(() => gapNodes(boxes, size.w), [boxes, size.w]);
+  const samples = useMemo(() => gaps.map((g) => samplePath(g)), [gaps]);
 
-  // Measure the nodes now and whenever the landing changes size (fonts, images, opened details, resize).
+  // Measure the scenes now and whenever the landing changes size (fonts, images, part splits, resize).
   useLayoutEffect(() => {
     const root = svg.current?.parentElement;
     if (!root) return;
     const measure = () => {
-      setNodes(measureNodes(root, svg.current ?? root));
+      setBoxes(measureScenes(root, motion));
+      setHolds(holdsFrom(root));
       setSize(landingSize(root));
     };
+    let live = true;
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(root);
-    // A text block can grow (an opened "More") inside a section with spare height, without resizing the landing.
+    // A step's examples change a text block's height without resizing the landing.
     root.querySelectorAll('.point__body').forEach((body) => ro.observe(body));
-    document.fonts?.ready.then(measure, () => {});
-    return () => ro.disconnect();
-  }, []);
+    document.fonts?.ready.then(() => live && measure(), () => {});
+    return () => {
+      live = false;
+      ro.disconnect();
+    };
+  }, [motion]);
 
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
     const el = svg.current;
-    if (!el || nodes.length < 2) return;
-    const core = el.querySelector<SVGPathElement>('.light-path__core');
-    const glow = el.querySelector<SVGPathElement>('.light-path__glow');
-    const halo = el.querySelector<SVGPathElement>('.light-path__halo');
+    if (!el || gaps.length === 0) return;
+    const groups = [...el.querySelectorAll<SVGGElement>('.light-path__gap')];
     const head = el.querySelector<SVGGElement>('.light-path__head');
-    const dots = [...el.querySelectorAll<SVGCircleElement>('.light-path__node')];
-    const root = el.parentElement;
-    // Each point's section, in the same order as its entry node: text arrives when the light does.
-    const sections = [...(root?.querySelectorAll('[data-node="true"]') ?? [])].map((n) => n.closest('[data-point]'));
-    // Points wait for the light only once it is measured and running; without JS nothing is hidden.
-    root?.setAttribute('data-arrive', motion ? 'on' : 'fade');
     const update = () => {
-      const top = (el.parentElement?.getBoundingClientRect().top ?? 0) + window.scrollY;
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-      const l = lightFor(samples, nodes, { scrollY: window.scrollY, vh: window.innerHeight, maxScroll, top, motion });
-      core?.setAttribute('stroke-dashoffset', String(1 - l.fraction));
-      glow?.setAttribute('stroke-dashoffset', String(1 - l.fraction));
-      halo?.setAttribute('stroke-dashoffset', String(1 - l.fraction));
-      head?.setAttribute('transform', `translate(${l.head.x.toFixed(1)} ${l.head.y.toFixed(1)})`);
-      const hit = reached(stops, l);
-      dots.forEach((dot, i) => dot.toggleAttribute('data-lit', hit[i]));
-      // Arrival is one-way: text that has arrived stays put when the reader scrolls back up.
-      sections.forEach((section, i) => {
-        if (hit[i]) section?.setAttribute('data-arrived', '');
+      let flying = -1;
+      let at = 0;
+      groups.forEach((g, i) => {
+        const t = motion && holds[i] && holds[i + 1] ? gapProgress(window.scrollY, holds[i], holds[i + 1]) : 1;
+        g.querySelectorAll('path').forEach((p) => p.setAttribute('stroke-dashoffset', String(1 - t)));
+        if (t > 0 && t < 1) {
+          flying = i;
+          at = t;
+        }
       });
+      if (!head) return;
+      head.toggleAttribute('data-hidden', flying < 0);
+      if (flying >= 0) {
+        const p = pointAt(samples[flying], at);
+        head.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+      }
     };
-    const trigger = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: update, onRefresh: update });
     update();
-    return () => {
-      trigger.kill();
-      root?.removeAttribute('data-arrive');
-    };
-  }, [nodes, samples, stops, motion]);
+    return onPageScroll(update);
+  }, [gaps, samples, holds, motion]);
 
   return (
     <svg ref={svg} className="light-path" aria-hidden="true" width={size.w} height={size.h} viewBox={`0 0 ${size.w || 1} ${size.h || 1}`}>
-      {d && (
+      {gaps.length > 0 && (
         <>
           <defs>
             <radialGradient id="light-path-bloom">
@@ -98,17 +84,22 @@ export default function LightPath({ motion }: { motion: boolean }) {
               <stop offset="1" stopColor="#4aa8ff" stopOpacity="0" />
             </radialGradient>
           </defs>
-          <path className="light-path__route" d={d} />
-          <path className="light-path__halo" d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={motion ? 1 : 0} />
-          <path className="light-path__glow" d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={motion ? 1 : 0} />
-          <path className="light-path__core" d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={motion ? 1 : 0} />
-          {stops.map((n, i) => (
-            <circle key={i} className="light-path__node" cx={n.x} cy={n.y} r={6} />
-          ))}
+          {gaps.map((g, i) => {
+            const d = pathD(g);
+            const off = motion ? 1 : 0;
+            return (
+              <g key={i} className="light-path__gap">
+                <path className="light-path__halo" d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={off} />
+                <path className="light-path__glow" d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={off} />
+                <path className="light-path__core" d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={off} />
+              </g>
+            );
+          })}
           {motion && (
-            <g className="light-path__head" transform={`translate(${nodes[0].x} ${nodes[0].y})`}>
-              <circle className="light-path__head-bloom" r={22} />
-              <circle className="light-path__head-core" r={3.5} />
+            <g className="light-path__head" data-hidden="" transform={`translate(${gaps[0][0].x} ${gaps[0][0].y})`}>
+              {/* The same star the rails rest on (.scene__head), so it is one light the whole way down. */}
+              <circle className="light-path__head-bloom" r={24} />
+              <circle className="light-path__head-core" r={5} />
             </g>
           )}
         </>

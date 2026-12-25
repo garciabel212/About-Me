@@ -18,13 +18,27 @@ async function render(motion: boolean) {
 }
 
 describe('FlightLanding', () => {
-  it('lays out the film, the light, and six points with gaps where the camera flies', async () => {
+  it('lays out the film, the light, and six scenes with gaps where the camera flies', async () => {
     const out = await render(true);
-    expect(out).toContain('<div class="landing">');
+    expect(out).toContain('<div class="landing" data-arrive="on">');
     expect(out).toContain('class="film"');
     expect(out).toContain('class="light-path"');
-    expect(out.match(/data-point="/g)).toHaveLength(6);
+    expect(out.match(/class="point point--[a-z-]+ scene"/g)).toHaveLength(6);
     expect(out.match(/class="landing__gap"/g)).toHaveLength(5);
+  });
+
+  it('renders every part whole before the screen is measured', async () => {
+    const out = await render(true);
+    expect([...out.matchAll(/data-parts="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([1, 3, 6, 4, 4, 2]);
+  });
+
+  it('hides scene text for the light to write only while motion is on', async () => {
+    expect(await render(true)).toContain('data-arrive="on"');
+    expect(await render(false)).not.toContain('data-arrive');
+  });
+
+  it('measures the room a scene has from a box the address bar cannot change', async () => {
+    expect(await render(true)).toContain('<div class="landing__room" aria-hidden="true"></div>');
   });
 
   it('marks still mode when motion is off', async () => {

@@ -1,104 +1,156 @@
-/* src/landing/landing.css: the light-path path landing. LightPath sets the drawn length on its own elements. */
+/* src/landing/landing.css: the light path landing. Each point is a held scene; useScenes.ts writes its state. */
 .landing {
   --text: #f3f4f6;
   --text-2: rgba(243, 244, 246, 0.84);
   --accent: #4aa8ff;
+  /* The same blue, lifted to read as text over the film (4.5:1 or better behind Email me). */
+  --accent-text: #8cc8ff;
   --core: #eaf6ff;
   --dusk: #0b0d18;
   --f-display: "Bodoni Moda", "Times New Roman", serif;
   --f-text: "Archivo", system-ui, sans-serif;
   /* The site's existing entrance curve (site.css), shared by every landing entrance. */
   --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Scroll for one part of a scene: about five wheel notches on a laptop. */
+  --part-scroll: 60svh;
+  /* The film's width as it covers the screen (1280x704 frames), and the widest text that fits the open part each
+     stop was composed with (43% of the frame in from its side). framing.ts slides the film for the rest. */
+  --frame-w: max(100vw, 181.82vh);
+  --text-max: min(560px, calc(0.43 * var(--frame-w) - var(--gutter) - 12px));
+  /* How far the dark backing fades out around a text block. */
+  --feather: 280px;
   position: relative;
+  /* The backing's soft edge reaches past the gutter; clip it, or the page can slide sideways. Not hidden: that would
+     make this a scroll container, and the sticky scenes would stop holding. */
+  overflow-x: clip;
   color: var(--text);
   font-family: var(--f-text);
 }
 
-/* Points: normal flow on a 12-column grid, placed like the reference. */
-.point {
-  position: relative; z-index: 3;
-  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px;
-  min-height: 110vh; min-height: 110svh;
-  padding: 16svh var(--gutter);
-}
+/* The room every scene has: the page's width by one small viewport. useFit watches it, because it changes when the window
+   does and not when a phone's address bar slides away. */
+.landing__room { position: absolute; top: 0; left: 0; width: 100%; height: 100vh; height: 100svh; visibility: hidden; pointer-events: none; }
+
+/* Points are held scenes: a tall scroll track (one screen, then one part-scroll per part) whose
+   full-screen stage sticks while the reader moves through the parts. The film holds the whole time. */
+.point { position: relative; z-index: 3; }
 .point:focus { outline: none; }
-.point__anchor { position: absolute; top: 0; left: 0; width: 1px; height: 1px; scroll-margin-top: calc(var(--header-h) + 8px); }
+.scene { height: calc(100svh + var(--parts) * var(--part-scroll)); }
+/* One part has nothing to roll, so it barely holds: on the first screen, the first scroll already moves the camera. */
+.scene[data-parts="1"] { height: 112svh; }
+.scene__stage {
+  position: sticky; top: 0; height: 100svh; box-sizing: border-box;
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px;
+  padding: calc(var(--header-h) + clamp(16px, 4svh, 48px)) var(--gutter) 56px;
+}
+/* A scene holds from its very top, so hash links land there (2px in, clear of rounding), with no margin for the header. */
+.point__anchor, .scene__anchor { position: absolute; left: 0; width: 1px; height: 1px; }
+.point__anchor { top: 2px; }
 .point__body {
-  position: relative; max-width: 560px; align-self: center;
+  position: relative; max-width: var(--text-max); align-self: start;
   isolation: isolate;
-  /* Bright skies (Bay, Sunset) need a touch more separation behind small text. */
+  /* Bright skies (Bay, Sunset) need a touch more separation behind the text. */
   text-shadow: 0 1px 14px rgba(11, 13, 24, 0.7);
 }
-/* Backing behind the text: feathered on every side (no readable edge), even down a tall block. */
+/* Backing behind the text: full strength behind every line, then a wide eased fade outside the block on every side, so
+   it reads as dusk and never as a panel. It is as tall as the part showing (--fill, set by useScenes), so open film
+   stays open. The stops are a smootherstep curve sampled at fifths. */
 .point__body::before {
-  content: ""; position: absolute; inset: -56px -96px; z-index: -1; pointer-events: none;
-  background: linear-gradient(90deg, rgba(11, 13, 24, 0), rgba(11, 13, 24, 0.66) 26%, rgba(11, 13, 24, 0.66) 74%, rgba(11, 13, 24, 0));
-  -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0), #000 140px, #000 calc(100% - 140px), rgba(0, 0, 0, 0));
-  mask-image: linear-gradient(rgba(0, 0, 0, 0), #000 140px, #000 calc(100% - 140px), rgba(0, 0, 0, 0));
+  --fade: linear-gradient(transparent, rgba(0, 0, 0, 0.058) calc(0.2 * var(--feather)), rgba(0, 0, 0, 0.317) calc(0.4 * var(--feather)), rgba(0, 0, 0, 0.683) calc(0.6 * var(--feather)), rgba(0, 0, 0, 0.942) calc(0.8 * var(--feather)), #000 var(--feather), #000 calc(100% - var(--feather)), rgba(0, 0, 0, 0.942) calc(100% - 0.8 * var(--feather)), rgba(0, 0, 0, 0.683) calc(100% - 0.6 * var(--feather)), rgba(0, 0, 0, 0.317) calc(100% - 0.4 * var(--feather)), rgba(0, 0, 0, 0.058) calc(100% - 0.2 * var(--feather)), transparent);
+  content: ""; position: absolute; inset: calc(-1 * var(--feather)); z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(11, 13, 24, 0), rgba(11, 13, 24, 0.032) calc(0.2 * var(--feather)), rgba(11, 13, 24, 0.178) calc(0.4 * var(--feather)), rgba(11, 13, 24, 0.382) calc(0.6 * var(--feather)), rgba(11, 13, 24, 0.528) calc(0.8 * var(--feather)), rgba(11, 13, 24, 0.56) var(--feather), rgba(11, 13, 24, 0.56) calc(100% - var(--feather)), rgba(11, 13, 24, 0.528) calc(100% - 0.8 * var(--feather)), rgba(11, 13, 24, 0.382) calc(100% - 0.6 * var(--feather)), rgba(11, 13, 24, 0.178) calc(100% - 0.4 * var(--feather)), rgba(11, 13, 24, 0.032) calc(100% - 0.2 * var(--feather)), rgba(11, 13, 24, 0));
+  -webkit-mask-image: var(--fade); mask-image: var(--fade);
+  transform: scaleY(var(--fill, 1)); transform-origin: top;
+  transition: transform 1100ms cubic-bezier(0.65, 0, 0.35, 1), opacity 700ms ease;
 }
-.point--top-right { min-height: 100vh; min-height: 100svh; padding-top: calc(var(--header-h) + 9svh); }
-.point--top-right .point__body { grid-column: 7 / 13; justify-self: end; align-self: start; }
+.point--top-right .point__body { grid-column: 7 / 13; justify-self: end; }
 .point--left .point__body { grid-column: 1 / 7; }
-.point--center .point__body { grid-column: 4 / 10; justify-self: center; }
+.point--center .point__body { grid-column: 4 / 10; justify-self: center; max-width: min(560px, calc(0.39 * var(--frame-w))); }
 .point--right .point__body { grid-column: 7 / 13; justify-self: end; }
 .point--bottom-left .point__body { grid-column: 1 / 7; align-self: end; }
-/* The closing point keeps a full screen of room, so the site footer only arrives after it has been read. */
-.point--bottom-left { min-height: 100vh; min-height: 100svh; padding-bottom: 34svh; }
+/* Text ends 56px up in every scene; here the band under the parts is already 28px of it. */
+.point--bottom-left .scene__stage { padding-bottom: 28px; }
 /* A third shorter than first built: the flight is a moment between points, not a wait. */
 .landing__gap { height: 40vh; height: 40svh; }
 
+/* Type: large enough to read over the film (spec: body ~19px at 1440, never under 17px). */
 .point .point__label { margin: 0 0 14px; font: 600 12px/1 var(--f-text); letter-spacing: 0.28em; text-transform: uppercase; }
 .point .point__label span { color: #b9e0ff; letter-spacing: 0.12em; margin-right: 6px; }
 .point .point__name { margin: 0; font: 500 clamp(52px, 6.4vw, 92px)/0.98 var(--f-display); letter-spacing: -0.01em; color: var(--text); }
-.point .point__role { margin: 10px 0 0; font: 400 clamp(19px, 1.6vw, 24px)/1.25 var(--f-display); color: var(--text); }
-.point .point__headline { margin: 0 0 22px; font: 500 clamp(32px, 3.2vw, 46px)/1.08 var(--f-display); color: var(--text); text-wrap: balance; }
-.point .point__lead { margin: 16px 0 0; max-width: 44ch; font: 400 17px/1.55 var(--f-text); color: var(--text); text-wrap: pretty; }
-.point p { margin: 10px 0 0; font: 400 15px/1.55 var(--f-text); color: var(--text-2); }
-.point h3 { margin: 0; font: 500 23px/1.2 var(--f-display); color: var(--text); }
-.point .point__meta { font-size: 14px; font-weight: 500; letter-spacing: 0.02em; color: rgba(243, 244, 246, 0.92); }
+.point .point__role { margin: 10px 0 0; font: 400 clamp(21px, 1.7vw, 26px)/1.25 var(--f-display); color: var(--text); }
+.point .point__headline { margin: 0 0 22px; font: 500 clamp(36px, 3.6vw, 64px)/1.06 var(--f-display); color: var(--text); text-wrap: balance; }
+.point .point__lead { margin: 16px 0 0; max-width: 44ch; font: 400 clamp(18px, 1.46vw, 23px)/1.5 var(--f-text); color: var(--text); text-wrap: pretty; }
+.point p { margin: 10px 0 0; font: 400 clamp(17px, 1.32vw, 21px)/1.55 var(--f-text); color: var(--text-2); }
+.point h3 { margin: 0; font: 500 clamp(24px, 2.1vw, 34px)/1.15 var(--f-display); color: var(--text); }
+.point .point__meta { font-size: clamp(14px, 1.05vw, 16px); font-weight: 500; letter-spacing: 0.02em; color: rgba(243, 244, 246, 0.92); }
 .point strong { color: var(--text); font-weight: 600; }
-.point a { color: var(--text); text-underline-offset: 3px; }
-.point a:focus-visible, .point summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.point .point__actions { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 22px; font: 600 15px/1.2 var(--f-text); }
-.point .point__primary { color: var(--accent); text-decoration: none; border-bottom: 2px solid currentColor; }
-.point .point__link { display: inline-block; margin-top: 12px; font: 600 14px/1.2 var(--f-text); }
+/* The second line of a part's heading: which side of the subject this part shows. */
+.point h3 .part-note { display: block; margin-top: 8px; font: 500 clamp(14px, 1.05vw, 16px)/1.4 var(--f-text); letter-spacing: 0.02em; color: rgba(243, 244, 246, 0.92); }
+.point a { color: var(--text); text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: rgba(243, 244, 246, 0.5); text-underline-offset: 4px; transition: text-decoration-color 160ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .point a:hover { text-decoration-color: currentColor; }
+}
+.point a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.point .point__actions { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 22px; font: 600 clamp(16px, 1.15vw, 18px)/1.2 var(--f-text); }
+.point .point__primary { color: var(--accent-text); text-decoration: none; border-bottom: 2px solid currentColor; }
+.point .point__link { display: inline-block; margin-top: 12px; font: 600 clamp(16px, 1.15vw, 18px)/1.2 var(--f-text); }
 
 .point-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin: 26px 0 0; }
 .point-facts dt { font: 600 11px/1.2 var(--f-text); letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-2); }
-.point-facts dd { margin: 4px 0 0; font: 400 14px/1.4 var(--f-text); color: var(--text); }
+.point-facts dd { margin: 4px 0 0; font: 400 clamp(16px, 1.15vw, 18px)/1.4 var(--f-text); color: var(--text); }
+.point-facts dd strong { display: block; }
+.point-facts + div > .point-facts { margin-top: 14px; }
+.point-facts__wide { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.point-facts__wide dt { grid-column: 1 / -1; }
 
-.role-note + .role-note, .work-note + .work-note { margin-top: 34px; }
 .role-note__title { color: var(--text) !important; }
-.role-note__contributions { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; font: 400 15px/1.5 var(--f-text); color: var(--text-2); }
-.point-more { margin-top: 14px; font: 400 14px/1.5 var(--f-text); color: var(--text-2); }
-.point-more summary { cursor: pointer; color: var(--text); font-weight: 600; list-style: none; }
-.point-more summary::-webkit-details-marker { display: none; }
-.point-more summary::before {
-  content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 12px 2px 2px;
-  border: solid var(--accent); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform 0.2s ease;
-}
-.point-more[open] summary::before { transform: rotate(45deg); }
-.point-more__body { padding-top: 6px; }
-.point-steps__more { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; font: 400 14px/1.5 var(--f-text); color: var(--text-2); }
-.point .work-note__outcome { color: var(--text); font-size: 16px; }
+.role-note__lines { list-style: disc outside; margin: 14px 0 0; padding: 0 0 0 1.05em; display: grid; gap: 10px; font: 400 clamp(17px, 1.32vw, 21px)/1.5 var(--f-text); color: var(--text-2); }
+.role-note__lines ::marker { color: rgba(243, 244, 246, 0.55); }
+.point .work-note__outcome { color: var(--text); }
 
-
-.point-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
-.point-steps__step h3 { font-size: 21px; }
-.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; margin-top: 30px; }
-.tools__group h3 { font: 600 12px/1.2 var(--f-text); letter-spacing: 0.16em; text-transform: uppercase; color: var(--text); }
-.tools__group ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font: 400 14px/1.4 var(--f-text); color: var(--text-2); }
+/* Expertise: the step being read is lit and shows its examples; the others wait, dimmed but readable. When the
+   lit step changes, useScenes glides the list to its new positions and the examples fade in behind it. */
+.point-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.point-steps__step { position: relative; opacity: 0.66; transition: opacity 400ms var(--ease-arrive); }
+.point-steps__step[data-on] { opacity: 1; }
+.point .point-steps__step h3 { font-size: clamp(24px, 1.9vw, 30px); }
+/* Out of sight but not out of the page: a screen reader reads every step's examples in order, and Tab reaches their links. */
+.point-steps__detail { display: flow-root; position: absolute; left: 0; right: 0; opacity: 0; pointer-events: none; }
+.point-steps__step[data-on] .point-steps__detail { position: static; opacity: 1; pointer-events: auto; animation: step-in 400ms var(--ease-arrive) 100ms backwards; }
+@keyframes step-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; }
+.point .tools__group h3 { font: 600 12px/1.2 var(--f-text); letter-spacing: 0.16em; text-transform: uppercase; color: var(--text); }
+.tools__group ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font: 400 clamp(16px, 1.2vw, 19px)/1.4 var(--f-text); color: var(--text-2); }
 
 .work-note__shot { margin: 14px 0 0; }
-.work-note__shot img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(243, 244, 246, 0.16); }
-.work-note__shot figcaption { margin-top: 6px; font: 400 12px/1.4 var(--f-text); color: var(--text-2); }
+/* 800x500 shots, sized from the width so their space is held before they load and the rail never jumps. */
+.work-note__shot img { display: block; width: min(100%, calc(38svh * 1.6)); height: auto; border-radius: 10px; border: 1px solid rgba(243, 244, 246, 0.16); }
+.work-note__shot figcaption { margin-top: 6px; font: 400 13px/1.4 var(--f-text); color: var(--text-2); }
 .work-note__steps { color: var(--text) !important; }
 
 .connect__about { display: grid; grid-template-columns: 120px 1fr; gap: 20px; align-items: start; }
 .connect__portrait { width: 120px; height: 120px; border-radius: 10px; object-fit: cover; }
 .connect__about p:first-child { margin-top: 0; }
-.connect__details, .connect__education { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 6px; font: 400 14px/1.45 var(--f-text); color: var(--text-2); }
-.connect__education strong { display: block; }
+
+/* Parts: a scene's parts share one grid cell, so each stretches to the tallest and a roll of its own height
+   always clears the box. The box clips vertically and fades its edges inside a padding band (so resting text is
+   never dimmed); the extra 48px carries a waiting part past that band too. */
+.scene__parts {
+  display: grid;
+  /* The bottom band stays inside the text block, so bottom-aligned scenes (Sunset) keep clear of the disclosure.
+     The side room keeps focus rings whole. */
+  padding: 20px 10px 28px; margin: -20px -10px 0;
+  overflow-x: visible; overflow-y: clip;
+  -webkit-mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - 28px), transparent);
+}
+.scene__part {
+  grid-area: 1 / 1;
+  transition: transform 1100ms cubic-bezier(0.65, 0, 0.35, 1), opacity 1100ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+/* Credits roll: parts still to come wait below, parts read have rolled out the top. */
+.scene__part[data-state="before"] { transform: translateY(calc(100% + 48px)); opacity: 0.2; pointer-events: none; }
+.scene__part[data-state="after"] { transform: translateY(calc(-100% - 48px)); opacity: 0.2; pointer-events: none; }
 
 /* Tablets: left and right only; the center point joins the left. */
 @media (max-width: 1023px) {
@@ -107,15 +159,14 @@
   .point--right .point__body, .point--top-right .point__body { grid-column: 4 / 13; }
 }
 
-/* Phones: one column; the light-path runs down the left margin. */
+/* Phones: one column; the light runs down the left margin. */
 @media (max-width: 767px) {
-  .point { display: block; min-height: 0; padding: 12svh 16px 12svh 52px; }
-  .point--top-right { min-height: 100svh; padding-top: calc(var(--header-h) + 6svh); }
-  /* The closing point keeps its full screen on phones too, so the footer arrives after it. */
-  .point--bottom-left { min-height: 100svh; padding-bottom: 34svh; }
-  .point__body { max-width: none; }
-  .point__body::before { inset: -24px -16px; background: rgba(11, 13, 24, 0.6); }
-  .point .point__node--exit { left: -40px !important; right: auto !important; }
+  .landing { --feather: 160px; }
+  .scene__stage { display: block; padding: calc(var(--header-h) + 4svh) 16px 64px 52px; }
+  .point__body, .point--center .point__body { max-width: none; }
+  .point--bottom-left .point__body { position: absolute; left: 52px; right: 16px; bottom: 28px; }
+  /* Edge to edge, gutter included: a backing that stops beside the light would show its edge. */
+  .point__body::before { left: -52px; right: -16px; background: rgba(11, 13, 24, 0.68); }
   .landing__gap { height: 28svh; }
   .point-facts, .tools { grid-template-columns: 1fr; }
   .connect__about { grid-template-columns: 1fr; }
@@ -135,95 +186,135 @@
 .landing__veil { top: 0; height: calc(var(--header-h) + 24px); background: linear-gradient(#0b0d18, #0b0d18 var(--header-h), rgba(11, 13, 24, 0)); }
 /* Bottom: only a soft patch behind the AI disclosure, so the film is not framed in bands. */
 .landing__veil--bottom { left: auto; bottom: 0; width: min(420px, 100%); height: 64px; background: radial-gradient(ellipse 100% 100% at 100% 100%, rgba(11, 13, 24, 0.92), rgba(11, 13, 24, 0.6) 50%, rgba(11, 13, 24, 0) 78%); }
-/* Phones run text edge to edge, so the disclosure gets a short full-width fade instead of a corner patch. */
-@media (max-width: 767px) {
+/* Phones (either way up) run text under the disclosure, so it gets a short full-width fade instead of a corner patch. */
+@media (max-width: 767px), (max-height: 520px) {
   .landing__veil--bottom { left: 0; width: auto; height: 64px; background: linear-gradient(rgba(11, 13, 24, 0), rgba(11, 13, 24, 0.94) 55%); }
 }
 .landing__disclosure { position: fixed; right: 16px; bottom: 12px; z-index: 6; margin: 0; font: 400 11px/1.2 var(--f-text); letter-spacing: 0.04em; color: var(--text-2); pointer-events: none; }
 
-/* The light-path: a dim full route, a soft glow, and a bright core drawn to the head. */
+/* The light in the gaps: a soft glow and a bright core, drawn by scroll from one scene's exit to the next
+   scene's entry, with the bright head at its tip while it flies. */
 .light-path { position: absolute; inset: 0 auto auto 0; z-index: 1; pointer-events: none; overflow: visible; }
 .light-path path { fill: none; stroke-linecap: round; }
-.light-path__route { stroke: rgba(74, 168, 255, 0.14); stroke-width: 1.5; }
 .light-path__halo { stroke: rgba(74, 168, 255, 0.1); stroke-width: 28; }
 .light-path__glow { stroke: rgba(74, 168, 255, 0.32); stroke-width: 9; }
 .light-path__core { stroke: var(--core); stroke-width: 1.8; }
-.light-path__node { fill: rgba(74, 168, 255, 0.25); stroke: rgba(234, 246, 255, 0.4); stroke-width: 1; transition: fill 0.4s ease, r 0.4s ease; }
-/* Arrival: the node flares as the light reaches it. */
-.light-path__node[data-lit] { fill: var(--core); r: 7px; stroke: rgba(74, 168, 255, 0.5); stroke-width: 10px; transition: fill 0.4s ease, r 0.4s ease, stroke-width 0.6s ease; }
 .light-path__head-bloom { fill: url(#light-path-bloom); }
 .light-path__head-core { fill: var(--core); }
+.light-path__head { transition: opacity 200ms ease; }
+.light-path__head[data-hidden] { opacity: 0; }
 .landing--still .light-path__head { display: none; }
 
-/* Node marks inside each point: where the light-path passes (the side facing the middle of the page). */
+/* Nodes: where the light meets each scene. The text sits in the stop's open sky or water with the landmark
+   beside it, so the light runs on the text's outer side (toward the screen edge), never over the landmark;
+   at Downtown the open corridor is the middle, so it runs on the left there. The entry sits at the top of the
+   text; the exit at the bottom, straight below it, where the light leaves for the next stop. */
 .point__node { position: absolute; top: 34px; width: 12px; height: 12px; }
-.point--left .point__node, .point--bottom-left .point__node { right: -22px; }
-.point--top-right .point__node, .point--center .point__node, .point--right .point__node { left: -22px; }
-.point--top-right .point__node { top: 52px; }
-/* Exit nodes sit out in the open film (away from the text), so the light arcs across the footage while a point is read. */
+.point--left .point__node, .point--bottom-left .point__node, .point--center .point__node { left: -22px; }
+.point--top-right .point__node, .point--right .point__node { right: -22px; }
 .point .point__node--exit { top: auto; bottom: 8px; }
-.point--left .point__node--exit, .point--bottom-left .point__node--exit { right: calc(-1 * clamp(140px, 18vw, 320px)); }
-.point--top-right .point__node--exit, .point--center .point__node--exit, .point--right .point__node--exit { left: calc(-1 * clamp(140px, 18vw, 320px)); }
+
+/* The rail: the light while a scene holds. A dim track runs from the entry down to the exit with one mark per part;
+   the lit line and its bright head travel down it with the reader, so the light is always where the reading is and
+   is already at the exit when it leaves for the next stop. */
+.scene__rail { position: absolute; top: 40px; bottom: 14px; width: 2px; pointer-events: none; }
+.scene__rail i { position: absolute; display: block; }
+.point--left .scene__rail, .point--bottom-left .scene__rail, .point--center .scene__rail { left: -17px; }
+.point--top-right .scene__rail, .point--right .scene__rail { right: -17px; }
+.scene__track, .scene__lit { inset: 0; transform-origin: top; }
+.scene__track { background: rgba(74, 168, 255, 0.34); }
+.scene__lit { background: var(--core); box-shadow: 0 0 9px 3px rgba(74, 168, 255, 0.42); transform: scaleY(0); }
+.scene__mark { left: -3px; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #3a6ea6; transition: background-color 300ms ease 500ms; }
+.scene__mark[data-on] { background: var(--core); box-shadow: 0 0 8px rgba(74, 168, 255, 0.8); }
+/* The head is the same star the gaps fly (a 5px core in a 24px bloom), so it reads as one light the whole way. */
+.scene__head, .scene__pulse {
+  left: -23px; top: -24px; width: 48px; height: 48px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle closest-side, var(--core) 0 20%, rgba(74, 168, 255, 0.5) 36%, rgba(74, 168, 255, 0) 100%);
+}
+.scene[data-held][data-arrived] .scene__head { opacity: 1; }
+.scene__head { transition: translate 1100ms cubic-bezier(0.65, 0, 0.35, 1), opacity 200ms ease; }
+.scene__lit { transition: transform 1100ms cubic-bezier(0.65, 0, 0.35, 1); }
+/* Expertise: the marks sit beside the steps and glide with them (useScenes), so everything moves as one. */
+.scene[data-list] :is(.scene__head, .scene__mark) { transition: translate 500ms var(--ease-arrive), opacity 200ms ease, background-color 300ms ease; }
+.scene[data-list] .scene__lit { transition: transform 500ms var(--ease-arrive); }
 @media (max-width: 767px) {
   .point__node { left: -30px !important; right: auto !important; top: 24px; }
-  .point:nth-of-type(even) .point__node { left: -18px !important; }
+  .point .point__node--exit { top: auto; }
+  .scene__rail { left: -25px !important; right: auto !important; top: 30px; }
 }
 
-/* ── Entrances ─────────────────────────────────────────────────────────
-   Text arrives when the light reaches its point (LightPath sets data-arrived, once).
-   Nothing is hidden until LightPath has measured the light (data-arrive on the landing). */
-.landing[data-arrive] .point__body > :not(.point__node) {
-  transition: opacity 600ms var(--ease-arrive), transform 600ms var(--ease-arrive);
+/* ── Arrival: the light writes the scene ─────────────────────────────────
+   The light reaches the top of the rail as the scene starts to hold (useScenes sets data-arrived, once), and a pulse
+   runs down from it, writing the text at its own height: a soft-edged wipe travels with it. The landing carries
+   data-arrive only while motion is on, so nothing is ever hidden otherwise. */
+.scene__text { padding: 8px 10px; margin: -8px -10px; }
+.landing[data-arrive="on"] .scene__text {
+  -webkit-mask-image: linear-gradient(#000 0 45%, transparent 55% 100%);
+  mask-image: linear-gradient(#000 0 45%, transparent 55% 100%);
+  -webkit-mask-size: 100% 220%; mask-size: 100% 220%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: 0 100%; mask-position: 0 100%;
 }
-.landing[data-arrive="on"] .point:not([data-arrived]) .point__body > :not(.point__node, h1, h2) { opacity: 0; transform: translateY(14px); }
-/* Read top to bottom: first element, then the next, then the rest (node span is child 1). */
-.point__body > :nth-child(3) { transition-delay: 70ms; }
-.point__body > :nth-child(4) { transition-delay: 140ms; }
-.point__body > :nth-child(n + 5) { transition-delay: 210ms; }
+.landing[data-arrive="on"] .scene[data-arrived] .scene__text {
+  -webkit-mask-position: 0 0; mask-position: 0 0;
+  transition: -webkit-mask-position 1000ms cubic-bezier(0.45, 0, 0.25, 1) 150ms, mask-position 1000ms cubic-bezier(0.45, 0, 0.25, 1) 150ms;
+}
+/* Written: the mask has done its work and comes off, so nothing clips the text and rolls stay cheap. */
+.landing[data-arrive="on"] .scene[data-written] .scene__text { -webkit-mask-image: none; mask-image: none; transition: none; }
+/* The backing arrives with the text: before that, the film is empty and stays clean. */
+.landing[data-arrive] .scene:not([data-arrived]) .point__body::before { opacity: 0; }
+/* Nor is there anything to press yet, on what looks like open film. */
+.landing[data-arrive] .scene:not([data-arrived]) .scene__text a { pointer-events: none; }
+.landing[data-arrive="on"] .scene:not([data-arrived]) .scene__track { transform: scaleY(0); }
+.landing[data-arrive="on"] .scene:not([data-arrived]) .scene__mark { opacity: 0; }
+.landing[data-arrive="on"] .scene:not([data-arrived]) .scene__lit { transform: scaleY(0) !important; }
+.landing[data-arrive="on"] .scene[data-arrived] .scene__track { transition: transform 1000ms cubic-bezier(0.45, 0, 0.25, 1) 150ms; }
+.landing[data-arrive="on"] .scene[data-arrived]:not([data-written]) .scene__mark { transition: opacity 400ms ease 600ms; }
+@keyframes scene-pulse {
+  0% { translate: 0 0; opacity: 0; }
+  10% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { translate: 0 var(--rail-h, 0px); opacity: 0; }
+}
+.landing[data-arrive="on"] .scene[data-arrived] .scene__pulse { animation: scene-pulse 1000ms cubic-bezier(0.45, 0, 0.25, 1) 150ms both; }
+/* One part: the light runs down with the pulse and stays there, at the exit. */
+.landing[data-arrive="on"] .scene[data-parts="1"][data-arrived]:not([data-written]) .scene__lit { transition: transform 1000ms cubic-bezier(0.45, 0, 0.25, 1); }
+.landing[data-arrive="on"] .scene[data-parts="1"][data-arrived]:not([data-written]) .scene__head { transition: opacity 250ms ease 800ms; }
+/* River is the first screen: the light writes the name as the page opens, with no wait. */
+.landing[data-arrive="on"] .scene[data-point="river"][data-arrived] :is(.scene__text, .scene__track) { transition-delay: 0ms; }
+.landing[data-arrive="on"] .scene[data-point="river"][data-arrived] .scene__pulse { animation-delay: 0ms; }
+/* Reduced motion: no wipe; a scene fades in when it first holds. */
+.landing[data-arrive="fade"] .scene__text { transition: opacity 200ms ease; }
+.landing[data-arrive="fade"] .scene:not([data-arrived]) .scene__text { opacity: 0; }
 
-/* Headlines and the name rise from behind their own baseline, like a title card. */
-.point__name, .point__headline { clip-path: inset(0 -0.1em -0.25em -0.1em); }
-.point__rise { display: inline-block; transition: transform 750ms var(--ease-arrive), opacity 300ms var(--ease-arrive); transition-delay: inherit; }
-.point__body > :is(h1, h2) { transition-delay: 70ms; }
-.point__body > h1 { transition-delay: 0ms; }
-.landing[data-arrive="on"] .point:not([data-arrived]) .point__rise { opacity: 0; transform: translateY(105%); }
-
-/* Motion off or reduced motion: a short fade only, nothing moves. */
-.landing[data-arrive="fade"] .point__body > :not(.point__node) { transition: opacity 200ms ease; transition-delay: 0ms; }
-.landing[data-arrive="fade"] .point:not([data-arrived]) .point__body > :not(.point__node) { opacity: 0; }
-
-/* Screenshots settle in as they scroll into view (scroll-linked, so it never runs off-screen). */
-@keyframes shot-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .landing:not(.landing--still) .work-note__shot img {
-      animation: shot-in linear both; animation-timeline: view(); animation-range: entry 5% entry 60%;
-      animation-timing-function: var(--ease-arrive);
-    }
-  }
+/* Reduced motion: parts swap with a short fade instead of rolling. */
+@media (prefers-reduced-motion: reduce) {
+  .scene__part { transform: none !important; transition: opacity 200ms ease; }
+  .scene__part:not([data-state="active"]) { opacity: 0; }
+  .scene__parts { -webkit-mask-image: none; mask-image: none; }
+  .scene__pulse { display: none; }
+  .scene__head, .scene__lit, .scene__mark, .point__body::before { transition: none !important; }
+  .point-steps__step[data-on] .point-steps__detail { animation: none; }
 }
 
-/* "Full responsibilities" grows open instead of jumping (where the browser can animate <details>). */
-@supports (interpolate-size: allow-keywords) {
-  .point-more { interpolate-size: allow-keywords; }
-  .point-more::details-content {
-    height: 0; opacity: 0; overflow: clip;
-    transition: height 250ms var(--ease-arrive), opacity 250ms var(--ease-arrive), content-visibility 250ms allow-discrete;
-  }
-  .point-more[open]::details-content { height: auto; opacity: 1; }
-}
-
-/* ── Depth ─────────────────────────────────────────────────────────────
-   Layered drift: each headline and its label sit nearer than the text (they
-   move a little faster as they pass). They drift together, never toward each
-   other, and by less than the gap below the headline, so nothing collides.
-   Scroll-linked, so it never runs off-screen; off with reduced motion or motion off. */
-@keyframes depth-near { from { translate: 0 16px; } to { translate: 0 -16px; } }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .landing:not(.landing--still) :is(.point__headline, .point__name, .point__label) { animation: depth-near linear both; animation-timeline: view(); animation-range: cover; }
-  }
-}
+/* Motion off: no held scenes. Every part stacks in normal flow, the rail is drawn whole, and the film
+   shows one still per stop. */
+.landing--still .scene { height: auto; }
+/* Still positioned: the light's nodes are measured from the stage. */
+.landing--still .scene__stage { position: relative; top: auto; height: auto; padding-top: 16svh; padding-bottom: 16svh; }
+.landing--still .scene[data-point="river"] .scene__stage { padding-top: calc(var(--header-h) + 6svh); }
+.landing--still .scene__parts { display: block; padding: 0; margin: 0; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.landing--still .scene__part { transform: none; opacity: 1; pointer-events: auto; transition: none; }
+.landing--still .scene__part + .scene__part { margin-top: 34px; }
+.landing--still .part-title[data-repeat] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.landing--still .point-steps__step { opacity: 1; }
+.landing--still .point-steps__detail { position: static; opacity: 1; pointer-events: auto; }
+.landing--still :is(.scene__head, .scene__mark, .scene__pulse) { display: none; }
+/* Both whole, whatever length the held scene last left on them. */
+.landing--still .scene__lit { transform: none !important; }
+.landing--still .point__body::before { transform: none; }
+.landing--still .point--bottom-left .point__body { position: relative; left: auto; right: auto; bottom: auto; }
+.landing--still .scene[data-point="sunset"] .scene__stage { padding-bottom: 34svh; }
 
 /* Atmosphere: a dusk haze lifting off the bottom of the film and a soft falloff at its edges, so the eye reads distance. */
 .film::after {

@@ -3,7 +3,7 @@ import { inWindows, test, type Report } from './check';
 import type { Fonts } from './fonts';
 import { SCROLLED, partY, type Landing } from './landing';
 import type { Patience } from './look';
-import { MORE } from './windows';
+import { MORE, sizeOf } from './windows';
 
 /** Links into the page: the part they must come to rest on, and something of its own that must show there. */
 const LINKS: Record<string, [part: string, shows: string]> = {
@@ -42,6 +42,15 @@ async function landed(landing: Landing, page: Page, at: string, patience: Patien
   }, shows);
 }
 
+/**
+ * Whether the page still has a while to fly to where a link takes it. What happens as it lands is another case, so a check
+ * that comes too late, on a slow computer, starts over. A page that already was where it had to be never flew.
+ */
+const onTheWay = () => {
+  const { left, landed } = window.look.lastFlight;
+  return !left || (!landed && performance.now() - left < 700);
+};
+
 /** Have the fonts ready to come late. */
 async function late(fonts: ReturnType<Fonts['hold']>, report: Report): Promise<void> {
   const { late, missing } = await fonts.ready();
@@ -54,19 +63,14 @@ async function late(fonts: ReturnType<Fonts['hold']>, report: Report): Promise<v
 inWindows(['1440x900', '1280x600', '390x664', '844x390', '1536x730', '1440x789', '1366x650', '1536x650', '1024x700', '393x659'], (_, name) => {
   test('a link lands on its own part, with the fonts coming on the way there', { tag: name === '1536x730' ? MORE : [] }, async ({ landing, page, site, report }) => {
     for (const at of Object.keys(LINKS)) {
-      // A slow computer may only have them in as the page lands, which is another case: then this one starts over. Where
-      // the link already is in its place, the page does not fly.
-      let onTheWay = false;
-      for (let go = 1; go <= 5 && !onTheWay; go += 1) {
+      let inTime = false;
+      for (let go = 1; go <= 5 && !inTime; go += 1) {
         const fonts = site.fonts.hold();
         await landing.load({ at });
         await late(fonts, report);
         fonts.bring();
-        onTheWay = await page.evaluate(async () => {
-          await document.fonts.ready;
-          const { left, landed } = window.look.lastFlight;
-          return !left || (!landed && performance.now() - left < 700);
-        });
+        await page.evaluate(() => document.fonts.ready.then(() => {}));
+        inTime = await page.evaluate(onTheWay);
       }
       await landing.still();
       await landing.rest();
@@ -85,6 +89,27 @@ inWindows(['1440x900', '1280x600', '390x664', '844x390', '1536x730', '1440x789',
       await landing.still();
       await landing.rest();
       await report(`#${at}, now that the fonts are in`, ...(await landed(landing, page, at)));
+    }
+  });
+});
+
+// Another window splits the parts differently too, whatever the fonts do.
+inWindows(['390x664', '1536x730'], (_, name) => {
+  test('a link lands on its own part when the window changes size on the way there', async ({ landing, page, report }) => {
+    const other = sizeOf(name === '390x664' ? '390x844' : '1280x600');
+    for (const at of ['exp-globenet', 'contact']) {
+      let inTime = false;
+      for (let go = 1; go <= 5 && !inTime; go += 1) {
+        await page.setViewportSize(sizeOf(name));
+        await landing.open();
+        await page.evaluate((id) => void (location.hash = `#/#${id}`), at);
+        await page.waitForFunction(() => window.look.lastFlight.left);
+        await page.setViewportSize(other);
+        inTime = await page.evaluate(onTheWay);
+      }
+      await landing.still();
+      await landing.rest();
+      await report(`#${at}`, ...(await landed(landing, page, at)));
     }
   });
 });

@@ -163,6 +163,13 @@ export function installLook() {
     return opacity === '1' && position === 'static' && examples.offsetHeight > 20 ? '' : `"${words(lit.querySelector('h3'))}" shows no examples`;
   }
 
+  /** How many parts of the scene on screen can be seen at once. */
+  const drawn = () =>
+    all('[data-held] .scene__part').filter((part) => {
+      const { opacity, transform } = getComputedStyle(part);
+      return Number(opacity) > 0.25 && Math.abs(new DOMMatrix(transform).m42) < part.offsetHeight * 0.9;
+    }).length;
+
   /** What is on its way somewhere on the landing: "scene__part.transform", "point-steps__step.step-glide". */
   const moving = () => [
     ...new Set(
@@ -187,5 +194,5 @@ export function installLook() {
     return [...missing];
   }
 
-  return { all, words, frame, still, finish, scenes, reading, hidden, step, moving, unseen, headerBottom, film: () => film };
+  return { all, words, frame, still, finish, scenes, reading, hidden, step, drawn, moving, unseen, headerBottom, film: () => film };
 }

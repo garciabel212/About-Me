@@ -48,10 +48,10 @@ inWindows(['1536x730', '390x664', '1440x900', '393x659'], () => {
 
 const CASE_STUDIES = 'main a[href^="#/projects/"]';
 
-/** Scroll to the n-th link to a case study. */
-async function show(landing: Landing, page: Page, n: number): Promise<void> {
+/** Scroll to the n-th link to a case study. Returns what it says. */
+async function show(landing: Landing, page: Page, n: number): Promise<string> {
   const link = await page.evaluate(([selector, i]) => {
-    const { all } = window.look;
+    const { all, words } = window.look;
     const el = all(selector)[i];
     const scene = el.closest<HTMLElement>('[data-point]');
     // A part that is a list takes a turn for each of its steps.
@@ -59,11 +59,14 @@ async function show(landing: Landing, page: Page, n: number): Promise<void> {
       const steps = all('.point-steps__step', part);
       return steps.length ? steps : [part];
     });
-    return { scene: scene?.dataset.point, k: turns.findIndex((t) => t.contains(el)), y: el.getBoundingClientRect().top + scrollY - innerHeight / 2 };
+    return { says: words(el), scene: scene?.dataset.point, k: turns.findIndex((t) => t.contains(el)), y: el.getBoundingClientRect().top + scrollY - innerHeight / 2 };
   }, [CASE_STUDIES, n] as const);
-  if (link.scene) return landing.read(await landing.scene(link.scene), link.k);
-  await landing.scroll(link.y);
-  await landing.rest({ quiet: SCROLLED });
+  if (link.scene) await landing.read(await landing.scene(link.scene), link.k);
+  else {
+    await landing.scroll(link.y);
+    await landing.rest({ quiet: SCROLLED });
+  }
+  return link.says;
 }
 
 inWindows(['1536x730', '390x664', '393x659'], (_, name) => {
@@ -75,7 +78,7 @@ inWindows(['1536x730', '390x664', '393x659'], (_, name) => {
       const links = await page.locator(CASE_STUDIES).count();
       await report('the page', links < 2 && `it has ${links} links to a case study`);
       for (let n = 0; n < links; n += 1) {
-        await show(landing, page, n);
+        const link = await show(landing, page, n);
         const was = { ...(await landing.reading()), y: await page.evaluate(() => scrollY) };
         await landing.follow(page.locator(CASE_STUDIES).nth(n));
         await page.locator('main.case h1').waitFor();
@@ -87,8 +90,8 @@ inWindows(['1536x730', '390x664', '393x659'], (_, name) => {
         await landing.rest();
         const is = { ...(await landing.reading()), y: await page.evaluate(() => scrollY) };
         await report(
-          `left at ${was.part || was.topic} "${was.text.slice(0, 30)}", back with ${n % 2 === 0 ? "the browser's button" : 'the link'}`,
-          (is.part !== was.part || is.text !== was.text) && `it shows ${shows(is)} "${is.text.slice(0, 30)}"`,
+          `"${link}", back with ${n % 2 === 0 ? "the browser's button" : 'the link on the page'}`,
+          (is.part !== was.part || is.text !== was.text) && `it shows ${shows(is)} "${is.text.slice(0, 30)}" instead of ${shows(was)} "${was.text.slice(0, 30)}"`,
           Math.abs(is.y - was.y) > 4 && `the page is ${Math.round(is.y - was.y)}px from where it was`,
         );
       }

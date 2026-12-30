@@ -23,3 +23,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Working notes and captures from design sessions
+.superpowers/
+.impeccable/decision/
+.impeccable/review/

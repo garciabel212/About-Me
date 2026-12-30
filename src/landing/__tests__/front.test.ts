@@ -31,24 +31,24 @@ function recorder() {
 
 const frame = { id: 'frame' } as unknown as CanvasImageSource;
 const matte = { id: 'matte' } as unknown as CanvasImageSource;
-const src = { w: 1920, h: 1056 };
 const view = { w: 1440, h: 900 };
+// Slid 40px off centre, the way the film frames a stop: the buildings in front must land on the same pixels.
+const rect = { ...coverDraw(1920, 1056, 1440, 900), dx: -40 };
 
 describe('drawFront', () => {
   it('draws nothing without a matte', () => {
     const ctx = recorder();
-    expect(drawFront(ctx as unknown as CanvasRenderingContext2D, frame, undefined, src, view)).toBe(false);
+    expect(drawFront(ctx as unknown as CanvasRenderingContext2D, frame, undefined, rect, view)).toBe(false);
     expect(ctx.log).toEqual([['clearRect', 0, 0, 1440, 900]]);
   });
 
   it('cuts the frame to its matte, then hazes only what is left', () => {
     const ctx = recorder();
-    expect(drawFront(ctx as unknown as CanvasRenderingContext2D, frame, matte, src, view)).toBe(true);
-    const r = coverDraw(1920, 1056, 1440, 900);
-    const rect = [r.dx, r.dy, r.dw, r.dh];
+    expect(drawFront(ctx as unknown as CanvasRenderingContext2D, frame, matte, rect, view)).toBe(true);
+    const drawn = [rect.dx, rect.dy, rect.dw, rect.dh];
     const kinds = ctx.log.map((e) => (e[0] === 'op' ? `op:${e[1]}` : e[0]));
     expect(kinds).toEqual(['clearRect', 'drawImage', 'op:destination-in', 'drawImage', 'op:source-atop', 'fillRect', 'fillRect', 'op:source-over']);
-    expect(ctx.log[1]).toEqual(['drawImage', frame, ...rect]);
-    expect(ctx.log[3]).toEqual(['drawImage', matte, ...rect]);
+    expect(ctx.log[1]).toEqual(['drawImage', frame, ...drawn]);
+    expect(ctx.log[3]).toEqual(['drawImage', matte, ...drawn]);
   });
 });

@@ -2,8 +2,6 @@
 export interface Node {
   x: number;
   y: number;
-  /** The bottom of a point's text: shapes the path (the light runs beside the text) but draws no dot. */
-  exit?: boolean;
 }
 
 export interface Sample {
@@ -11,16 +9,6 @@ export interface Sample {
   y: number;
   len: number;
 }
-
-export interface Light {
-  /** Share of the path drawn, 0 to 1. */
-  fraction: number;
-  /** Where the bright head is. */
-  head: Node;
-}
-
-/** The head sits this far down the screen: ahead of the reader, so the light reaches the next point first. */
-export const HEAD_LINE = 0.65;
 
 const f = (n: number) => n.toFixed(1);
 
@@ -65,24 +53,15 @@ export function samplePath(nodes: Node[], steps = 32): Sample[] {
   return out;
 }
 
-/** How much of the light is drawn for a scroll position. */
-export function lightFor(samples: Sample[], nodes: Node[], view: { scrollY: number; vh: number; maxScroll: number; top: number; motion: boolean }): Light {
-  const last = nodes[nodes.length - 1];
-  if (!last || samples.length === 0) return { fraction: 0, head: { x: 0, y: 0 } };
-  if (!view.motion || view.scrollY >= view.maxScroll - 1) return { fraction: 1, head: last };
-  const y = view.scrollY + view.vh * HEAD_LINE - view.top;
-  const total = samples[samples.length - 1].len || 1;
-  if (y <= samples[0].y) return { fraction: 0, head: { x: samples[0].x, y: samples[0].y } };
-  const i = samples.findIndex((s) => s.y >= y);
-  if (i < 0) return { fraction: 1, head: last };
+/** The point a share of the way along the path, by length (0 = start, 1 = end). */
+export function pointAt(samples: Sample[], fraction: number): Node {
+  if (samples.length === 0) return { x: 0, y: 0 };
+  const total = samples[samples.length - 1].len;
+  const want = Math.min(1, Math.max(0, fraction)) * total;
+  const i = samples.findIndex((s) => s.len >= want);
+  if (i <= 0) return { x: samples[0].x, y: samples[0].y };
   const a = samples[i - 1];
   const b = samples[i];
-  const t = b.y === a.y ? 1 : (y - a.y) / (b.y - a.y);
-  const head = { x: a.x + (b.x - a.x) * t, y };
-  return { fraction: (a.len + (b.len - a.len) * t) / total, head };
-}
-
-/** Which stops (points' entry nodes) the light has reached: all of them once it is complete. */
-export function reached(stops: Node[], light: Light): boolean[] {
-  return stops.map((n) => light.fraction >= 1 || n.y <= light.head.y + 0.5);
+  const t = b.len === a.len ? 1 : (want - a.len) / (b.len - a.len);
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }

@@ -50,6 +50,9 @@ describe('points', () => {
     if (connect.kind !== 'connect') throw new Error('05 must be connect');
     expect(connect.bio).toEqual(about.bio);
     expect(connect.body).toBe(contact.body);
+    // The language line is stated in full by `languages`, so the short version is not repeated beside it.
+    expect(connect.details).toEqual(contact.details.filter((d) => d !== 'English & Spanish'));
+    expect(connect.languages).toMatch(/Spanish/);
   });
 
   it('shows the work with real screenshots only where they exist', () => {

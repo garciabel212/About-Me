@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HEAD_LINE, lightFor, pathD, reached, samplePath } from '../lightCurve';
+import { pathD, pointAt, samplePath } from '../lightCurve';
 
 const nodes = [
   { x: 1130, y: 120 },
@@ -8,7 +8,6 @@ const nodes = [
   { x: 1160, y: 4000 },
 ];
 const samples = samplePath(nodes);
-const view = (scrollY: number, motion = true) => ({ scrollY, vh: 1000, maxScroll: 5000, top: 0, motion });
 
 describe('pathD', () => {
   it('starts at the first node and ends exactly on each following node', () => {
@@ -43,40 +42,19 @@ describe('samplePath', () => {
   });
 });
 
-describe('lightFor', () => {
-  it('draws more of the light as the page scrolls', () => {
-    const a = lightFor(samples, nodes, view(400));
-    const b = lightFor(samples, nodes, view(1600));
-    expect(b.fraction).toBeGreaterThan(a.fraction);
+describe('pointAt', () => {
+  it('finds the point a share of the way along the light, by length', () => {
+    const total = samples[samples.length - 1].len;
+    expect(pointAt(samples, 0)).toEqual({ x: samples[0].x, y: samples[0].y });
+    expect(pointAt(samples, 1)).toEqual({ x: nodes[3].x, y: nodes[3].y });
+    const mid = pointAt(samples, 0.5);
+    const i = samples.findIndex((s) => s.len >= total / 2);
+    expect(Math.hypot(mid.x - samples[i].x, mid.y - samples[i].y)).toBeLessThanOrEqual(Math.hypot(samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y) + 1);
   });
 
-  it('puts the head ahead of the reading line, so the light reaches the next point first', () => {
-    const l = lightFor(samples, nodes, view(1000));
-    expect(l.head.y).toBeCloseTo(1000 + 1000 * HEAD_LINE, 0);
-  });
-
-  it('is complete at the bottom of the page', () => {
-    expect(lightFor(samples, nodes, view(5000))).toMatchObject({ fraction: 1 });
-  });
-
-  it('with motion off draws the whole light', () => {
-    expect(lightFor(samples, nodes, view(0, false))).toEqual({ fraction: 1, head: nodes[3] });
-  });
-
-  it('measures from the landing top, not the document top', () => {
-    const shifted = lightFor(samples, nodes, { ...view(1068), top: 68 });
-    expect(shifted.head.y).toBeCloseTo(lightFor(samples, nodes, view(1000)).head.y, 0);
-  });
-});
-
-describe('reached', () => {
-  const stops = [{ x: 0, y: 100 }, { x: 0, y: 1400 }, { x: 0, y: 2700 }];
-
-  it('marks every point the light head has arrived at, in order', () => {
-    expect(reached(stops, { fraction: 0.3, head: { x: 0, y: 1500 } })).toEqual([true, true, false]);
-  });
-
-  it('marks all of them once the light is complete (bottom of the page, or motion off)', () => {
-    expect(reached(stops, { fraction: 1, head: { x: 0, y: 0 } })).toEqual([true, true, true]);
+  it('clamps outside 0..1 and is safe on an empty path', () => {
+    expect(pointAt(samples, -1)).toEqual(pointAt(samples, 0));
+    expect(pointAt(samples, 2)).toEqual(pointAt(samples, 1));
+    expect(pointAt([], 0.5)).toEqual({ x: 0, y: 0 });
   });
 });

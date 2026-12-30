@@ -6,20 +6,23 @@ import { saveHomeReturn } from '@/components/home/homeReturn';
 import { placeTarget, readingPlaceFrom, type PlaceRect } from '@/components/home/readingPlace';
 import { sectionIds } from '@/data/routes';
 import FlightLanding from '@/landing/FlightLanding';
+import { pointSpan } from '@/landing/measureScenes';
 import { points } from '@/landing/points';
 
 const SECTIONS = [Overview, Experience, Expertise, Projects, About, Contact];
 /** Where the reader's place is read from when the mode switches: the upper third of the viewport. */
 const READ_LINE = 0.3;
 
-function placeRects(cinematic: boolean): PlaceRect[] {
+/** Where a section is being read, around the line at `line` px: a held scene only counts while it holds, when its text is showing. */
+function readSpan(el: Element, line: number) {
+  return pointSpan(el, Boolean(el.closest('.landing:not(.landing--still)')), line);
+}
+
+function placeRects(cinematic: boolean, line: number): PlaceRect[] {
   const entries = cinematic
     ? points.map((p) => ({ id: p.anchors[0], el: document.querySelector(`[data-point="${p.id}"]`) }))
     : sectionIds.map((id) => ({ id, el: document.getElementById(id) }));
-  return entries.flatMap(({ id, el }) => {
-    const r = el?.getBoundingClientRect();
-    return r ? [{ id, top: r.top, bottom: r.bottom }] : [];
-  });
+  return entries.flatMap(({ id, el }) => (el ? [{ id, ...readSpan(el, line) }] : []));
 }
 
 /**
@@ -38,7 +41,8 @@ export default function Home() {
     let frame = 0;
     const record = () => {
       frame = 0;
-      place.current = readingPlaceFrom(window.innerHeight * READ_LINE, placeRects(modeRef.current === 'cinematic'));
+      const line = window.innerHeight * READ_LINE;
+      place.current = readingPlaceFrom(line, placeRects(modeRef.current === 'cinematic', line));
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(record);
@@ -55,20 +59,26 @@ export default function Home() {
     if (modeRef.current === mode) return;
     modeRef.current = mode;
     const at = place.current;
-    const el = at && document.querySelector(placeTarget(at.id, mode));
-    if (!at || !el) return;
-    const r = el.getBoundingClientRect();
-    const y = window.scrollY + r.top + at.ratio * r.height - window.innerHeight * READ_LINE;
-    if (lenis) {
-      lenis.resize();
-      lenis.scrollTo(Math.max(0, y), { immediate: true, force: true });
-    } else {
-      window.scrollTo(0, Math.max(0, y));
-    }
+    if (!at) return;
+    // The landing splits its parts to fit in a second pass, which React finishes before this runs. Still before paint.
+    queueMicrotask(() => {
+      const el = document.querySelector(placeTarget(at.id, mode));
+      if (!el) return;
+      const line = window.innerHeight * READ_LINE;
+      const r = readSpan(el, line);
+      const y = Math.max(0, window.scrollY + r.top + at.ratio * (r.bottom - r.top) - line);
+      if (lenis) {
+        lenis.resize();
+        lenis.scrollTo(y, { immediate: true, force: true });
+      } else {
+        window.scrollTo(0, y);
+      }
+    });
   }, [mode, lenis]);
 
   // Opening a case study remembers this place, so "Back to Projects" returns here.
   const onClickCapture = (e: React.MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // opens elsewhere: this page stays where it is
     const href = (e.target as HTMLElement).closest('a')?.getAttribute('href') ?? '';
     if (href.startsWith('#/projects/') || href.startsWith('#/lab')) saveHomeReturn(mode);
   };

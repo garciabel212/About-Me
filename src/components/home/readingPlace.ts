@@ -9,14 +9,15 @@ export interface PlaceRect {
 /** Cinematic places with no Read section of their own: the Read section that covers them. */
 const READ_FALLBACK: Record<string, string> = { 'more-projects': 'projects' };
 
-/** Which section the reading line is in, and how far through it. Sections are taken in page order. */
+/** Which section the reading line is in, and how far through it. Sections are taken in page order; past them all is the last one's end. */
 export function readingPlaceFrom(line: number, rects: PlaceRect[]): { id: string; ratio: number } | null {
   const sorted = [...rects].sort((a, b) => a.top - b.top);
   for (const r of sorted) {
     if (line < r.top) return { id: r.id, ratio: 0 };
     if (line <= r.bottom) return { id: r.id, ratio: (line - r.top) / Math.max(1, r.bottom - r.top) };
   }
-  return null;
+  const last = sorted[sorted.length - 1];
+  return last ? { id: last.id, ratio: 1 } : null;
 }
 
 /** Selector for the element that holds a place in the given mode. */

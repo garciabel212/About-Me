@@ -77,8 +77,14 @@ function AppRoutes() {
       const target = document.getElementById(targetId);
       if (target) {
         // Sections set scroll-margin-top for the fixed header; Lenis and scrollIntoView both honour it.
-        if (lenis) lenis.scrollTo(target, { immediate: !motion, force: true });
-        else target.scrollIntoView({ behavior: 'instant', block: 'start' });
+        if (lenis) {
+          const go = (onComplete?: () => void) => lenis.scrollTo(target, { immediate: !motion, force: true, onComplete });
+          // The page can change length on the way there (fonts arriving re-split the landing's parts): look again on arrival.
+          go(() => {
+            const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+            if (Math.abs(target.getBoundingClientRect().top - margin) > 2) go();
+          });
+        } else target.scrollIntoView({ behavior: 'instant', block: 'start' });
         // Keyboard and screen-reader users continue from the section they asked for.
         focusTarget(target)?.focus({ preventScroll: true });
         return;

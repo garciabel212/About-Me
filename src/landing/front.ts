@@ -1,24 +1,24 @@
-import { coverDraw } from '@/flight/crop';
+import type { DrawRect } from '@/flight/crop';
 
 /**
  * Paints the buildings of one frame onto the front layer (above the light, below the text): the frame
  * cut to its own matte, then the same dusk haze as `.film::after` in landing.css, so the buildings in
- * front match the hazed film behind them. Without the frame's own matte it paints nothing, since
- * another frame's matte would ghost. Returns whether anything was drawn.
+ * front match the hazed film behind them. `rect` is where the film itself was drawn, so the two always line up.
+ * Without the frame's own matte it paints nothing, since another frame's matte would ghost. Returns whether
+ * anything was drawn.
  */
 export function drawFront(
   ctx: CanvasRenderingContext2D,
   frame: CanvasImageSource,
   matte: CanvasImageSource | undefined,
-  src: { w: number; h: number },
+  rect: DrawRect,
   view: { w: number; h: number },
 ): boolean {
   ctx.clearRect(0, 0, view.w, view.h);
   if (!matte) return false;
-  const r = coverDraw(src.w, src.h, view.w, view.h);
-  ctx.drawImage(frame, r.dx, r.dy, r.dw, r.dh);
+  ctx.drawImage(frame, rect.dx, rect.dy, rect.dw, rect.dh);
   ctx.globalCompositeOperation = 'destination-in';
-  ctx.drawImage(matte, r.dx, r.dy, r.dw, r.dh);
+  ctx.drawImage(matte, rect.dx, rect.dy, rect.dw, rect.dh);
   ctx.globalCompositeOperation = 'source-atop';
 
   // radial-gradient(ellipse 120% 95% at 50% 42%, clear 58%, rgba(11,13,24,0.42) 100%): a circle squashed to the ellipse.

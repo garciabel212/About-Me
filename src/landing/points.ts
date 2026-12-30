@@ -206,7 +206,8 @@ export const points: Point[] = [
       education,
       languages,
       body: contact.body,
-      details: [...contact.details],
+      // `languages` says this in full; repeating the short version beside it reads as a mistake.
+      details: contact.details.filter((d) => d !== 'English & Spanish'),
     },
   },
 ];
